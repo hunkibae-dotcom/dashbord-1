@@ -3982,6 +3982,61 @@
     // pkgUpdateStatusBatch로 보낸다(예전엔 전부 실재고 전용 updateStatus 하나로만
     // 보내서, 수출현황에서 온 품목을 입고/출고로 바꾸면 실제로 이동하지 않는 문제가
     // 있었다).
+    // 일괄수정 모달 "복사" — 선택한 품목의 건명/제품코드/색상/수량을 표처럼 복사한다
+    // (요청, 2026-11-30: "선택버튼 클릭하고 내가 선택한영역의 건명, 제품코드, 색상,
+    // 수량을 복사하는거지 표처럼말이야"). 엑셀/문서 표에 붙여넣으면 한 셀에 한 값씩,
+    // 선택한 행 수만큼 아래로 채워진다(text/html 표 + text/plain 둘 다 클립보드에
+    // 써서, 리치텍스트를 받는 곳엔 표로, 아니면 탭 구분 텍스트로 들어간다).
+    function _sfShowCopyToast(e, label) {
+        const toast = document.createElement('div');
+        toast.textContent = label;
+        toast.style.cssText = 'position:fixed;z-index:99999;background:#1E293B;color:#fff;font-size:12px;font-weight:700;padding:7px 13px;border-radius:8px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.28);transition:opacity .35s,transform .35s;opacity:1;white-space:nowrap;';
+        const x = e ? e.clientX : window.innerWidth / 2, y = e ? e.clientY : window.innerHeight / 2;
+        toast.style.left = Math.min(Math.max(x, 80), window.innerWidth - 80) + 'px';
+        toast.style.top = Math.max(y - 40, 8) + 'px';
+        toast.style.transform = 'translate(-50%,0)';
+        document.body.appendChild(toast);
+        requestAnimationFrame(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%,-8px)'; });
+        setTimeout(() => toast.remove(), 550);
+    }
+    function _sfCopyTextFallback(val, cb) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+            document.body.appendChild(ta);
+            ta.focus(); ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            cb();
+        } catch (e) { /* 복사 실패는 조용히 무시 */ }
+    }
+    function _sfBulkRowFields(d) {
+        return [d.round || '', d.code || '', (d.color && d.color !== '-') ? d.color : '', d.qty != null ? d.qty : ''];
+    }
+    async function _sfBulkCopySelected(e) {
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        const items = (window._srLastDeduped || []).filter(d => _sfSelected.has(_sfItemKey(d)));
+        if (!items.length) return;
+        const label = items.length + '건 복사됨 (건명/제품코드/색상/수량, 표에 붙여넣기 가능)';
+        const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const plainText = items.map(d => _sfBulkRowFields(d).join('\t')).join('\n');
+        if (navigator.clipboard && window.ClipboardItem) {
+            try {
+                const htmlRows = items.map(d => '<tr>' + _sfBulkRowFields(d).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
+                const html = '<table>' + htmlRows + '</table>';
+                const item = new ClipboardItem({ 'text/plain': new Blob([plainText], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) });
+                await navigator.clipboard.write([item]);
+                _sfShowCopyToast(e, label);
+                return;
+            } catch (err) { /* 아래 일반 텍스트 복사로 대체 */ }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(plainText).then(() => _sfShowCopyToast(e, label)).catch(() => _sfCopyTextFallback(plainText, () => _sfShowCopyToast(e, label)));
+        } else {
+            _sfCopyTextFallback(plainText, () => _sfShowCopyToast(e, label));
+        }
+    }
     let _sfBulkStatus = null;
     let _sfBulkStatusOpenGroup = null;
     function _sfOpenBulkEdit() {
