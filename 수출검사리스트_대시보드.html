@@ -3864,6 +3864,21 @@ function _tblToggleRowSelect(key) {
   if (box) box.checked = selected;
 }
 
+// 일괄수정 모달 "복사" — 선택한 품목의 건명/단품코드/색상/수량을 표처럼 복사한다
+// (요청, 2026-11-30: "선택버튼 클릭하고 내가 선택한영역의 건명, 제품코드, 색상,
+// 수량을 복사하는거지 표처럼말이야"). 기존 _qcNewCopyRows(text/html 표 + text/plain)를
+// 그대로 재사용 — 엑셀에 붙여넣으면 한 셀에 한 값씩, 선택한 행 수만큼 아래로 채워진다.
+function _tblBulkRowFields(item) {
+  return [item.건명 || '', item.단품코드 || '', item.색상 || '', item.수량 != null ? item.수량 : ''];
+}
+function _tblBulkCopySelected(e) {
+  const items = _tblBulkTargetKeys.map(k => window._mItemByMiKey && window._mItemByMiKey[k]).filter(Boolean);
+  if (!items.length) return;
+  const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const htmlRows = items.map(item => '<tr>' + _tblBulkRowFields(item).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
+  const plainText = items.map(item => _tblBulkRowFields(item).join('\t')).join('\n');
+  _qcNewCopyRows(htmlRows, plainText, e, items.length + '건 복사됨 (건명/단품코드/색상/수량, 표에 붙여넣기 가능)');
+}
 function openTblBulkEditModal() {
   _tblBulkBasis = 'inprogress';
   _tblBulkStatus = null;
