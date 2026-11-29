@@ -2038,6 +2038,38 @@
                 cb();
             } catch (e) { /* 복사 실패는 조용히 무시 */ }
         }
+        function _pkgShowCopyToast(e, label) {
+            const toast = document.createElement('div');
+            toast.textContent = label;
+            toast.style.cssText = 'position:fixed;z-index:99999;background:#1E293B;color:#fff;font-size:12px;font-weight:700;padding:7px 13px;border-radius:8px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.28);transition:opacity .35s,transform .35s;opacity:1;white-space:nowrap;';
+            const x = e ? e.clientX : window.innerWidth / 2, y = e ? e.clientY : window.innerHeight / 2;
+            toast.style.left = Math.min(Math.max(x, 80), window.innerWidth - 80) + 'px';
+            toast.style.top = Math.max(y - 40, 8) + 'px';
+            toast.style.transform = 'translate(-50%,0)';
+            document.body.appendChild(toast);
+            requestAnimationFrame(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%,-8px)'; });
+            setTimeout(() => toast.remove(), 550);
+        }
+        // 여러 행을 한 번에 복사 — 문서/엑셀 표에 붙여넣으면 선택한 만큼 아래로 행이
+        // 채워진다(QC 대시보드의 _qcNewCopyRows와 같은 방식: text/html 표 + text/plain을
+        // 같이 클립보드에 써서, 리치텍스트로 받는 곳엔 표로, 아니면 탭 구분 텍스트로).
+        async function _pkgCopyRowsAsTable(rowsHtmlCells, plainText, e, label) {
+            if (e) { e.stopPropagation(); e.preventDefault(); }
+            if (navigator.clipboard && window.ClipboardItem) {
+                try {
+                    const html = '<table>' + rowsHtmlCells + '</table>';
+                    const item = new ClipboardItem({ 'text/plain': new Blob([plainText], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) });
+                    await navigator.clipboard.write([item]);
+                    _pkgShowCopyToast(e, label);
+                    return;
+                } catch (err) { /* 아래 일반 텍스트 복사로 대체 */ }
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(plainText).then(() => _pkgShowCopyToast(e, label)).catch(() => _copyCellTextFallback(plainText, () => _pkgShowCopyToast(e, label)));
+            } else {
+                _copyCellTextFallback(plainText, () => _pkgShowCopyToast(e, label));
+            }
+        }
 
         // 포장강화 앱(shell.html) 하단탭 "포장" > 불량조치/PE폼, 또는 F.WORK 앱 허브
         // (index.html) > 포장강화 > PE폼에서 이 대시보드를 iframe(또는 직접 이동)으로
