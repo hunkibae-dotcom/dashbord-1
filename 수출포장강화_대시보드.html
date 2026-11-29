@@ -9853,6 +9853,21 @@
         // '-'를 빈 문자열로 되돌려서 보낸다.
         function _pkgNormColor(c) { return (c && c !== '-') ? c : ''; }
 
+        // 일괄수정 모달 "복사" — 선택한 품목의 건명/제품코드/색상/수량을 표처럼
+        // 복사한다(요청, 2026-11-30: "선택버튼 클릭하고 내가 선택한영역의 건명,
+        // 제품코드, 색상, 수량을 복사하는거지 표처럼말이야"). 엑셀에 붙여넣으면
+        // 한 셀에 한 값씩, 선택한 행 수만큼 아래로 채워진다.
+        function _pkgBulkRowFields(it) {
+            return [it.round || '', it.code || '', it.color || '', it.qty != null ? it.qty : ''];
+        }
+        function _pkgBulkCopySelected(e) {
+            if (!_pkgBulkItems.length) return;
+            const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const htmlRows = _pkgBulkItems.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
+            const plainText = _pkgBulkItems.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
+            _pkgCopyRowsAsTable(htmlRows, plainText, e, _pkgBulkItems.length + '건 복사됨 (건명/제품코드/색상/수량, 표에 붙여넣기 가능)');
+        }
+
         function pkgOpenBulkModal() {
             _pkgBulkItems = Array.from(_pkgSelectedKeys).map(key => {
                 const item = window._pkgRowMap && window._pkgRowMap[key];
