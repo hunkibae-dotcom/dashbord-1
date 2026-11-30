@@ -7937,7 +7937,7 @@
         function _wfRenderDateDropdown() {
             const listEl = document.getElementById('wfDateDropdownList');
             if (!listEl) return;
-            const pool = (_pendingDetailItems || []).concat(_productingDetailItems || [], _recoveringDetailItems || [])
+            const pool = (_pendingDetailItems || []).concat(_productingDetailItems || [], _recoveringDetailItems || [], _unreceivedDetailItems || [])
                 .filter(it => it.date && it.date !== '-');
             const byDate = {};
             pool.forEach(it => { byDate[it.date] = (byDate[it.date] || 0) + (parseInt(it.qty) || 0); });
