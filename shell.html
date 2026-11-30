@@ -5628,8 +5628,8 @@
     function _wfRenderDateSheetList() {
         const listEl = document.getElementById('wfDateSheetList');
         if (!listEl) return;
-        const { pending, producting, recovering } = _wfPoolsApp();
-        const pool = pending.concat(producting, recovering).filter(d => d.date && d.date !== '-');
+        const { pending, producting, recovering, unreceived } = _wfPoolsApp();
+        const pool = pending.concat(producting, recovering, unreceived).filter(d => d.date && d.date !== '-');
         const byDate = {};
         pool.forEach(d => { byDate[d.date] = (byDate[d.date] || 0) + (parseInt(d.qty) || 0); });
         const dates = Object.keys(byDate).sort();
