@@ -4983,12 +4983,36 @@
             try { localStorage.setItem(PKG_PE_SPEC_HISTORY_KEY, JSON.stringify(hist)); } catch (e) {}
         }
     }
+    // 제품종류(상세스펙) 조회 — PC 웹 _pkgProductTypeOf와 동일(요청, 2026-11-30: PE폼
+    // 유형 자동 산정 규칙에 쓰기 위해 추가).
+    function _pkgProductTypeOfApp(item) {
+        const code = (item.code || '').toString().trim().toUpperCase();
+        if (!code) return '';
+        const server = _pkgNiSpecMap[code];
+        if (server && server.productType) return server.productType;
+        try {
+            const ov = JSON.parse(localStorage.getItem('pkgSpecOverride_' + code) || '{}');
+            return ov.productType || '';
+        } catch (e) { return ''; }
+    }
+    // 제품종류 → PE폼 유형 자동 산정 규칙(요청, 2026-11-30, PC 웹과 동일): 넉다운
+    // (스크류O)만 일자형, 그 외 제품종류는 전부 코너형. 건명에 FVN1이 들어있으면
+    // 제품종류와 무관하게 일자형으로 덮어쓰되, 제품종류가 "서랍"이면 이 FVN1 예외를
+    // 적용하지 않고 그대로 코너형을 유지한다. 제품종류를 아직 모르면 빈 문자열.
+    function _pkgAutoPeTypeFor(productType, round) {
+        if (!productType) return '';
+        const isFvn1 = (round || '').toString().includes('FVN1');
+        if (isFvn1 && productType !== '서랍') return '일자형';
+        return productType === '넉다운(스크류O)' ? '일자형' : '코너형';
+    }
     // 아직 규격을 한 번도 안 골라뒀으면 이 품목의 높이(specH)를 10 단위로 올림해서 기본값으로 쓴다.
     function _pkgEffectivePeType(item) {
         const stored = _pkgGetPeType(item);
         let type = stored.type;
         let spec = stored.spec;
-        if ((item.round || '').toString().includes('FVN1')) type = '일자형';
+        const autoType = _pkgAutoPeTypeFor(_pkgProductTypeOfApp(item), item.round);
+        if (autoType) type = autoType;
+        else if ((item.round || '').toString().includes('FVN1')) type = '일자형';
         if (!spec) {
             const h = Math.floor(Number((item.specH || '').toString().replace(/[^0-9.]/g, '')));
             if (h > 0) spec = (Math.ceil(h / 10) * 10).toString();
