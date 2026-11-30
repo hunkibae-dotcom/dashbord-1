@@ -9851,16 +9851,34 @@
             fetch(peUrl, { method: 'POST', body: JSON.stringify({ action: 'updateProductSpec', code: key, boxHeight: spec || '' }), signal: AbortSignal.timeout(20000) }).catch(() => {});
           }
         }
-        // 저장된 값에 두 가지 보정을 더해 실제로 화면/출력에 쓸 유형·규격을 계산한다.
-        // 1) 수주건명에 "FVN1"이 들어있으면 그 수주만 무조건 유형=일자형(코드의 저장값은
+        // 제품종류 → PE폼 유형 자동 산정 규칙(요청, 2026-11-30: "제품종류와 PE폼
+        // 유형의 기준을 바꿀건데... 자동으로 PE폼 유형이 코너형으로 들어가야하고").
+        // 넉다운(스크류O)만 일자형, 그 외 제품종류(상판/덕트커버/캐비닛/넉다운(스크류X)/
+        // 도어/서랍/철물/거울/베이스/가림판/파티션)는 전부 코너형. 건명에 FVN1이 들어
+        // 있으면 제품종류와 무관하게 일자형으로 덮어쓰되, 제품종류가 "서랍"이면 이
+        // FVN1 예외를 적용하지 않고 그대로 코너형을 유지한다(요청: "서랍을 제외하고는
+        // 모두 일자형이어야"). 제품종류를 아직 모르면(상세스펙 미구성) 빈 문자열을
+        // 돌려줘서, 호출 쪽이 예전처럼 저장된 값/FVN1만으로 판단하게 둔다.
+        function _pkgAutoPeTypeFor(productType, round) {
+          if (!productType) return '';
+          const isFvn1 = (round || '').toString().includes('FVN1');
+          if (isFvn1 && productType !== '서랍') return '일자형';
+          return productType === '넉다운(스크류O)' ? '일자형' : '코너형';
+        }
+        // 저장된 값에 보정을 더해 실제로 화면/출력에 쓸 유형·규격을 계산한다.
+        // 1) 제품종류를 알면(상세스펙 구성 완료) 위 _pkgAutoPeTypeFor 규칙으로 유형을
+        //    자동 산정한다(저장된 값보다 우선) — 2) 제품종류를 아직 모르면, 예전처럼
+        //    수주건명에 "FVN1"이 들어있을 때만 유형=일자형으로 본다(코드의 저장값은
         //    안 건드리고, 그 수주를 보여줄 때만 이렇게 바뀐다).
-        // 2) 규격을 아직 한 번도 안 골라뒀으면, 이미 알고 있는 CBM 쪽 높이(specH)가 PE폼
+        // 3) 규격을 아직 한 번도 안 골라뒀으면, 이미 알고 있는 CBM 쪽 높이(specH)가 PE폼
         //    규격의 핵심 치수와 같다는 전제로 그 값을 기본 규격으로 쓴다.
         function _pkgEffectivePeType(item) {
           const stored = _pkgGetPeType(item);
           let type = stored.type;
           let spec = stored.spec;
-          if ((item.round || '').toString().includes('FVN1')) type = '일자형';
+          const autoType = _pkgAutoPeTypeFor(_pkgProductTypeOf(item), item.round);
+          if (autoType) type = autoType;
+          else if ((item.round || '').toString().includes('FVN1')) type = '일자형';
           if (!spec) {
             // 소수점 이하는 버리고(33.6 → 33) 정수 부분만 쓴 뒤, PE폼 규격은 10 단위로만
             // 끊어서 쓰기 때문에(33 → 40, 499 → 500처럼 10 단위 올림) 그 정수를 10 단위로
