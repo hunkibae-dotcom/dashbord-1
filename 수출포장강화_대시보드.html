@@ -8305,8 +8305,8 @@
                     if (!dup) changeLog.unshift({ round, field, label, from: pDisp, to: cDisp, isEarlier, at: now });
                 });
             });
-            localStorage.setItem(DATE_SNAPSHOT_KEY, JSON.stringify(current));
-            localStorage.setItem(DATE_CHANGE_LOG_KEY, JSON.stringify(changeLog.slice(0, 50)));
+            _pkgSafeSetItem(DATE_SNAPSHOT_KEY, JSON.stringify(current));
+            _pkgSafeSetItem(DATE_CHANGE_LOG_KEY, JSON.stringify(changeLog.slice(0, 50)));
             renderNoticeDateChanges(changeLog);
         }
 
