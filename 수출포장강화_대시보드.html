@@ -7599,27 +7599,34 @@
         // — 예전엔 activeStatusFilters로 state.data를 status==='포장대기' 단독 매칭했는데,
         // combineDatasets()가 충주공장 재고 시트를 state.data에서 아예 제외해서(포장대기 항목이
         // 실제로 사는 곳) 필터를 걸어도 항상 결과가 0건이라 클릭해도 반응이 없는 것처럼 보였다.
-        function filterByPendingStatus() {
-            if (!_pendingDetailItems || !_pendingDetailItems.length) return;
-            _pendingFilterActive = true;
-            // activeStatusFilters 값 자체는 실제로 "전체"로 둬야 한다 — 포장대기 항목은
-            // 다른 시트(충주공장 재고)에서 온 거라 이 Set으로 걸러지는 대상이 아니다.
+        // 작업인원 추천 카드의 칩(전체/상차별+특정 날짜)을 그대로 반영해 실제로 보여줄
+        // 목록을 계산한다 — 카드에 찍힌 숫자와 그 줄을 눌렀을 때 뜨는 표 내용이 항상
+        // 일치해야 한다(버그 수정, 2026-11-30: "총수량이던 포장대기던 어떤필터를 클릭
+        // 했을 때 해당 필터에맞게 제품검색에 조회되어야 하는데 재대로 작동안하는것
+        // 같아" — 예전엔 카드가 "상차별 12/2"로 좁혀 보여주고 있어도, 그 줄을 눌러
+        // 표로 넘어가면 날짜 조건 없이 전체 기간이 그대로 나왔다).
+        function _wfApplyCardFilter(baseArr) {
+            if (_wfFilter !== 'dateset') return baseArr;
+            const hasDate = it => it.date && it.date !== '-';
+            const matchesDate = it => !_wfDateFilter || it.date === _wfDateFilter;
+            return baseArr.filter(hasDate).filter(matchesDate);
+        }
+        // 계산해둔 목록을 그대로 표에 꽂는다(기존 상태 필터 체계는 이 목록들을 걸러낼
+        // 수 없는 다른 시트 출처라 쓰지 않는다 — 포장대기/상차준비가 이미 쓰던 방식을
+        // 생산중/회수중/미회수에도 그대로 맞춘다).
+        function _wfOpenFilteredTable(pool, sourceKey) {
+            if (!pool || !pool.length) return;
             activeStatusFilters = new Set(['전체']);
             document.getElementById('statusFilterLabel')?.classList.add('hidden');
-            // 소스 필터는 "실재고"로 맞춘다(버그 수정, 2026-11-05: "포장대기를
-            // 클릭하면 제품검색 기준 실재고가 선택된상태에서 보여줘야 정상이야") —
-            // 포장대기 항목은 애초에 충주공장 재고 시트에서만 나오는 데이터라, 표시
-            // 기준도 그 시트("실재고")로 맞춰야 실제로 보여주는 데이터와 화면에 눌려
-            // 있는 버튼이 일치한다. 예전엔 "전체"로 되돌려서 실제론 실재고 항목만
-            // 보여주면서 버튼은 "전체"가 눌린 것처럼 보여 헷갈렸다.
             cardRoundFilter = null;
-            _activeSourceFilter = 'stock';
+            _activeSourceFilter = sourceKey;
             ['srcAll', 'srcActive', 'srcStock', 'srcPallet', 'srcShipped'].forEach(id => {
                 const btn = document.getElementById(id);
                 if (btn) btn.classList.remove('active');
             });
-            document.getElementById('srcStock')?.classList.add('active');
-            state.filteredData = _pendingDetailItems.slice();
+            const srcBtnId = { all: 'srcAll', active: 'srcActive', stock: 'srcStock' }[sourceKey] || 'srcAll';
+            document.getElementById(srcBtnId)?.classList.add('active');
+            state.filteredData = pool.slice();
             sortData();
             switchToGeneralDashboardView();
             updateKPIs();
@@ -7629,34 +7636,22 @@
             const tableEl = document.getElementById('tablePanel');
             if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-        // 미회수 클릭 → "미입고"는 state.data에 이미 있는 정상 상태값이라, 기존 상태
-        // 필터 메커니즘(toggleStatusFilter)을 그대로 재사용한다(요청, 2026-10-27).
+        function filterByPendingStatus() {
+            _pendingFilterActive = true;
+            // 포장대기 항목은 애초에 충주공장 재고 시트에서만 나오는 데이터라, 표시
+            // 기준도 그 시트("실재고")로 맞춘다(요청, 2026-11-05).
+            _wfOpenFilteredTable(_wfApplyCardFilter(_pendingDetailItems || []), 'stock');
+        }
+        // 미회수/회수중/생산중은 전부 "수출 현황"에서 온 값이라 소스 필터도 "입고현황"으로
+        // 맞춘다(요청, 2026-11-05).
         function filterByUnreceivedStatus() {
-            if (!_unreceivedDetailItems || !_unreceivedDetailItems.length) return;
-            // 미입고/회수중은 "수출 현황"에만 있는 값이라, 소스 필터도 "입고현황"으로
-            // 맞춰야 화면에 눌린 버튼과 실제로 보여주는 데이터 기준이 일치한다(요청,
-            // 2026-11-05: "미회수나 회수중, 상차준비 클릭 시 해당에맞게 입고현황이
-            // 체크된 상태에서 보여져야해").
-            setSourceFilter('active');
-            toggleStatusFilter('미입고');
-            const tableEl = document.getElementById('tablePanel');
-            if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            _wfOpenFilteredTable(_wfApplyCardFilter(_unreceivedDetailItems || []), 'active');
         }
-        // 회수중 클릭 → 미회수와 같은 방식, 상태값만 다르다.
         function filterByRecoveringStatus() {
-            if (!_recoveringDetailItems || !_recoveringDetailItems.length) return;
-            setSourceFilter('active');
-            toggleStatusFilter('회수중');
-            const tableEl = document.getElementById('tablePanel');
-            if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            _wfOpenFilteredTable(_wfApplyCardFilter(_recoveringDetailItems || []), 'active');
         }
-        // 생산중 클릭 → 회수중/미회수와 같은 방식, 상태값만 다르다(요청, 2026-11-09).
         function filterByProductingStatus() {
-            if (!_productingDetailItems || !_productingDetailItems.length) return;
-            setSourceFilter('active');
-            toggleStatusFilter('생산중');
-            const tableEl = document.getElementById('tablePanel');
-            if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            _wfOpenFilteredTable(_wfApplyCardFilter(_productingDetailItems || []), 'active');
         }
         // 상차준비 클릭 → "상차일이 입력돼 있다"는 기존 상태 필터로는 못 거르는 조건이라,
         // 포장대기와 같은 방식(미리 계산해둔 목록을 그대로 테이블에 꽂는다)으로 처리한다.
