@@ -5016,6 +5016,11 @@
         function renderTable() {
             const tbody = document.getElementById('tableBody');
             const cardsWrap = document.getElementById('tableCardsMobile');
+            // 다른 화면(상세스펙 등)으로 전환되는 순간과 겹치면 이 표 자체가 잠깐 DOM에
+            // 없을 수 있다 — 그럴 땐 조용히 넘어간다(요청, 2026-11-30: "가끔씩 아예
+            // 반응을 안할때가있어" — null 참조로 여기서 예외가 나면 뒤에 이어지는
+            // KPI/차트/일정 갱신까지 전부 멈춰 보이는 원인이 될 수 있었다).
+            if (!tbody) return;
             tbody.innerHTML = '';
             _pkgRenderMainColButtons();
             // "다음 적재" 배지는 표 카테고리/검색 결과와 무관하게 항상 최신으로 유지한다
