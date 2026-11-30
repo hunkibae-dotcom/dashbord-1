@@ -7995,6 +7995,13 @@
             sv('wfPendingQty', pendingQty.toLocaleString() + ' BOX');
             sv('wfProductingQty', productingQty.toLocaleString() + ' BOX');
             sv('wfRecoveringQty', recoveringQty.toLocaleString() + ' BOX');
+
+            // "상차별" 버튼 라벨 — 특정 날짜를 골랐으면 그 날짜를 보여준다.
+            const chipLabel = document.getElementById('wfChip_dateset_label');
+            if (chipLabel) chipLabel.textContent = (_wfFilter === 'dateset' && _wfDateFilter) ? _wfShortDateLabel(_wfDateFilter) : '상차별';
+            // 드롭다운이 열려있는 채로 다시 그려질 수도 있으니(예: 자동 동기화), 내용도 최신으로.
+            const dd = document.getElementById('wfDateDropdown');
+            if (dd && !dd.classList.contains('hidden')) _wfRenderDateDropdown();
         }
 
         function updateCard1Stats() {
