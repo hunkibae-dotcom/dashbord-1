@@ -7687,27 +7687,15 @@
             const pending = _pendingDetailItems || [];
             const producting = _productingDetailItems || [];
             const recovering = _recoveringDetailItems || [];
-            let pool = pending.concat(producting, recovering);
-            if (_wfFilter === 'dateset') pool = pool.filter(it => it.date && it.date !== '-');
-            if (!pool.length) return;
-            activeStatusFilters = new Set(['전체']);
-            document.getElementById('statusFilterLabel')?.classList.add('hidden');
-            cardRoundFilter = null;
-            _activeSourceFilter = 'all';
-            ['srcAll', 'srcActive', 'srcStock', 'srcPallet', 'srcShipped'].forEach(id => {
-                const btn = document.getElementById(id);
-                if (btn) btn.classList.remove('active');
-            });
-            document.getElementById('srcAll')?.classList.add('active');
-            state.filteredData = pool.slice();
-            sortData();
-            switchToGeneralDashboardView();
-            updateKPIs();
-            renderTable();
-            renderCharts();
-            updateSortHeaders();
-            const tableEl2 = document.getElementById('tablePanel');
-            if (tableEl2) tableEl2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const unreceived = _unreceivedDetailItems || []; // 버그 수정(요청, 2026-11-30): 미회수 빠져있던 것도 포함
+            let base;
+            if (_wfFilter === 'pending') base = pending;
+            else if (_wfFilter === 'producting') base = producting;
+            else if (_wfFilter === 'recovering') base = recovering;
+            else base = pending.concat(producting, recovering, unreceived); // 'all' | 'dateset'
+            // 포장대기는 실재고, 나머지는 수출현황 소스라 소스 필터 버튼은 하나로 못
+            // 맞추니 "전체"를 눌러둔다.
+            _wfOpenFilteredTable(_wfApplyCardFilter(base), 'all');
         }
         function filterByCode(code) {
             document.getElementById('productCodeFilter').value = code;
