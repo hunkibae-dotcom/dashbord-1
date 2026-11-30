@@ -2068,6 +2068,38 @@
                 _pkgShowErrorBanner('화면 갱신 중 오류(' + label + '): ' + ((err && err.message) || err) + ' — 계속되면 새로고침 해주세요.');
             }
         }
+        // localStorage 용량초과(QuotaExceededError) 대응 — 실제로 발견된 원인(요청,
+        // 2026-11-30: "새로고침해도 계속나와", 배너 문구: "Setting the value of
+        // 'dashDateSnapshot_v1' exceeded the quota"). 새로고침은 localStorage를 지우지
+        // 않아서 한 번 용량이 꽉 차면 계속 같은 오류가 난다 — 이미 구글시트(상세스펙
+        // 탭)로 옮겨져 더 이상 안 쓰이는 레거시 값(pkgSpecOverride_*, 2026-10-26
+        // 마이그레이션 완료분)부터 지워 공간을 확보한 뒤 한 번 더 저장을 시도한다.
+        function _pkgPruneLegacyLocalStorage(aggressive) {
+            let removed = 0;
+            try {
+                const keysToRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (!k || !k.startsWith('pkgSpecOverride_')) continue;
+                    const code = typeof _pkgCleanMigrateCode === 'function' ? _pkgCleanMigrateCode(k.slice('pkgSpecOverride_'.length)) : '';
+                    const hasServerCopy = code && _pkgServerSpecMap && _pkgServerSpecMap[code] && (_pkgServerSpecMap[code].productType || _pkgServerSpecMap[code].boxHeight);
+                    if (aggressive || hasServerCopy) keysToRemove.push(k);
+                }
+                keysToRemove.forEach(k => { localStorage.removeItem(k); removed++; });
+            } catch (e) {}
+            return removed;
+        }
+        function _pkgSafeSetItem(key, value) {
+            try { localStorage.setItem(key, value); return true; } catch (e) {
+                console.warn('localStorage 저장 실패(' + key + '), 레거시 데이터 정리 후 재시도:', e);
+                let freed = _pkgPruneLegacyLocalStorage(false);
+                if (freed === 0) freed = _pkgPruneLegacyLocalStorage(true); // 그래도 모자라면 전부 정리
+                if (freed > 0) {
+                    try { localStorage.setItem(key, value); return true; } catch (e2) { console.error('재시도도 실패:', e2); }
+                }
+                return false;
+            }
+        }
         function _pkgShowCopyToast(e, label) {
             const toast = document.createElement('div');
             toast.textContent = label;
