@@ -8048,8 +8048,8 @@
                     pendingCount++;
                     let pushItem = item;
                     if (!item.date || item.date === '-') {
-                        const key = (item.code || '').toString().trim().toUpperCase() + '|' + (item.round || '').toString().trim() + '|' + (item.color || '').toString().trim();
-                        const shipDate = shipDateByKey[key];
+                        const codeRound = (item.code || '').toString().trim().toUpperCase() + '|' + (item.round || '').toString().trim();
+                        const shipDate = shipDateByKey[codeRound + '|' + _pkgNormColor(item.color)] || shipDateByKeyNoColor[codeRound];
                         if (shipDate) pushItem = Object.assign({}, item, { date: shipDate });
                     }
                     _pendingDetailItems.push(pushItem);
