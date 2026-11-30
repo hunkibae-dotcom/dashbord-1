@@ -5657,7 +5657,7 @@
             const DAY = ['일','월','화','수','목','금','토'];
             dateEl.textContent = today.getFullYear() + '. ' + String(today.getMonth()+1).padStart(2,'0') + '. ' + String(today.getDate()).padStart(2,'0') + ' (' + DAY[today.getDay()] + ')';
         }
-        const { pending, producting, recovering } = _wfPoolsApp();
+        const { pending, producting, recovering, unreceived } = _wfPoolsApp();
         const sumQty = arr => arr.reduce((s, d) => s + (parseInt(d.qty) || 0), 0);
         const sv = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
         const hasDate = d => d.date && d.date !== '-';
@@ -5667,16 +5667,18 @@
         const pendingBd = _wfFilterApp === 'dateset' ? pending.filter(hasDate).filter(matchesDate) : pending;
         const productingBd = _wfFilterApp === 'dateset' ? producting.filter(hasDate).filter(matchesDate) : producting;
         const recoveringBd = _wfFilterApp === 'dateset' ? recovering.filter(hasDate).filter(matchesDate) : recovering;
+        const unreceivedBd = _wfFilterApp === 'dateset' ? unreceived.filter(hasDate).filter(matchesDate) : unreceived;
         sv('wfPendingQtyApp', sumQty(pendingBd).toLocaleString() + ' BOX');
         sv('wfProductingQtyApp', sumQty(productingBd).toLocaleString() + ' BOX');
         sv('wfRecoveringQtyApp', sumQty(recoveringBd).toLocaleString() + ' BOX');
+        sv('wfUnreceivedQtyApp', sumQty(unreceivedBd).toLocaleString() + ' BOX');
         const breakdownEl = document.getElementById('wfBreakdownWrapApp');
         if (breakdownEl) breakdownEl.style.display = (_wfFilterApp === 'all' || _wfFilterApp === 'dateset') ? 'flex' : 'none';
         let pool;
         if (_wfFilterApp === 'pending') pool = pending;
         else if (_wfFilterApp === 'producting') pool = producting;
         else if (_wfFilterApp === 'recovering') pool = recovering;
-        else pool = pending.concat(producting, recovering); // 'all' | 'dateset'
+        else pool = pending.concat(producting, recovering, unreceived); // 'all' | 'dateset'
         if (_wfFilterApp === 'dateset') pool = pool.filter(hasDate).filter(matchesDate);
         const totalQty = sumQty(pool);
         sv('wfTotalQtyApp', totalQty.toLocaleString());
