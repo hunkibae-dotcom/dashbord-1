@@ -7969,9 +7969,12 @@
             const recovering = _recoveringDetailItems || [];
             const sumQty = arr => arr.reduce((s, it) => s + (parseInt(it.qty) || 0), 0);
             const hasDate = it => it.date && it.date !== '-';
-            const pendingBd = _wfFilter === 'dateset' ? pending.filter(hasDate) : pending;
-            const productingBd = _wfFilter === 'dateset' ? producting.filter(hasDate) : producting;
-            const recoveringBd = _wfFilter === 'dateset' ? recovering.filter(hasDate) : recovering;
+            // "상차별" 드롭다운에서 특정 날짜를 골랐으면(요청, 2026-11-30) 그 날짜 것만,
+            // 안 골랐으면(전체 합계) 예전처럼 상차일 있는 전체를 더한다.
+            const matchesDate = it => !_wfDateFilter || it.date === _wfDateFilter;
+            const pendingBd = _wfFilter === 'dateset' ? pending.filter(hasDate).filter(matchesDate) : pending;
+            const productingBd = _wfFilter === 'dateset' ? producting.filter(hasDate).filter(matchesDate) : producting;
+            const recoveringBd = _wfFilter === 'dateset' ? recovering.filter(hasDate).filter(matchesDate) : recovering;
             const pendingQty = sumQty(pendingBd), productingQty = sumQty(productingBd), recoveringQty = sumQty(recoveringBd);
 
             let pool;
@@ -7979,7 +7982,7 @@
             else if (_wfFilter === 'producting') pool = producting;
             else if (_wfFilter === 'recovering') pool = recovering;
             else pool = pending.concat(producting, recovering); // 'all' | 'dateset'
-            if (_wfFilter === 'dateset') pool = pool.filter(hasDate);
+            if (_wfFilter === 'dateset') pool = pool.filter(hasDate).filter(matchesDate);
 
             const totalQty = sumQty(pool);
             const sv = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
