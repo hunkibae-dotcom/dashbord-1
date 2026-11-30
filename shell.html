@@ -5701,14 +5701,8 @@
         if (_wfFilterApp === 'dateset') pool = pool.filter(hasDate).filter(matchesDate);
         const totalQty = sumQty(pool);
         sv('wfTotalQtyApp', totalQty.toLocaleString());
-        if (!totalQty) { sv('wfNeedPeopleApp', '0'); }
-        else {
-            // PC 웹과 동일(요청, 2026-11-25: "95box면 2명이면 충분해") — 평소 기준(hi)은
-            // 2명당 100 BOX, 생산성 좋은 날 기준(lo)만 2명당 130 BOX로 넉넉하게 잡는다.
-            const lo = Math.ceil(totalQty / 130) * 2;
-            const hi = Math.ceil(totalQty / 100) * 2;
-            sv('wfNeedPeopleApp', lo === hi ? String(lo) : (lo + '~' + hi));
-        }
+        const needRange = _wfNeedRangeApp(totalQty);
+        sv('wfNeedPeopleApp', !needRange ? '0' : (needRange.lo === needRange.hi ? String(needRange.lo) : (needRange.lo + '~' + needRange.hi)));
         // 바텀시트가 열려있는 채로 다시 그려질 수도 있으니(예: 자동 동기화), 내용도 최신으로.
         const sheetEl = document.getElementById('wfDateSheet');
         if (sheetEl && sheetEl.style.display === 'flex') _wfRenderDateSheetList();
