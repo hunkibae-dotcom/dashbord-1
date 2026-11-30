@@ -5602,7 +5602,9 @@
         return {
             pending: pool0.filter(d => d.source === 'stock' && (norm(d.status).includes('포장대기') || norm(d.status).includes('미확인'))),
             producting: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('생산중')),
-            recovering: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('회수중'))
+            recovering: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('회수중')),
+            // 미회수(진행="미입고") — PC 웹과 동일(요청, 2026-11-30: "회수중 하단에 미회수도").
+            unreceived: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('미입고'))
         };
     }
     function openWfDateSheet(e) {
