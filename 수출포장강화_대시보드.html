@@ -8316,7 +8316,7 @@
         function clearNoticeChangeLog() {
             if (!_noticeChangeLog.length) return;
             _noticeChecked.clear();
-            localStorage.setItem(DATE_CHANGE_LOG_KEY, JSON.stringify([]));
+            _pkgSafeSetItem(DATE_CHANGE_LOG_KEY, JSON.stringify([]));
             renderNoticeDateChanges([]);
         }
 
@@ -8325,7 +8325,7 @@
             const remaining = _noticeChangeLog.filter((_, i) => i !== _ndmCurrentIdx);
             _noticeChecked.clear();
             _ndmCurrentIdx = -1;
-            localStorage.setItem(DATE_CHANGE_LOG_KEY, JSON.stringify(remaining));
+            _pkgSafeSetItem(DATE_CHANGE_LOG_KEY, JSON.stringify(remaining));
             renderNoticeDateChanges(remaining);
             closeNoticeDetail();
         }
