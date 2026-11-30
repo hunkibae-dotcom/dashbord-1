@@ -5516,23 +5516,98 @@
     // 없어서 allData를 직접 같은 조건(생산중/회수중은 수출현황=source:'standard', 포장대기는
     // 실재고=source:'stock')으로 걸러서 다시 집계한다.
     let _wfFilterApp = 'all'; // 'all' | 'dateset' | 'pending' | 'producting' | 'recovering'
+    // "상차별" 바텀시트에서 특정 날짜를 골랐을 때만 값이 들어간다(요청, 2026-11-30: PC
+    // 웹 "상차별" 드롭다운과 같은 기능을 앱은 바텀시트로 — 화면이 좁아 오른쪽 드롭박스를
+    // 그대로 못 써서). null이면 기존처럼 "상차일이 있는 전체"를 합쳐서 보여준다.
+    let _wfDateFilterApp = null;
     // 칩 2개로 축소(요청, 2026-11-25: PC 웹과 맞춰 "생산중만"/"회수중만" 제거, 2026-11-26:
     // "포장대기만은 없애줘"도 마저 반영 — 아래 요약줄(포장대기/생산중/회수중)과 중복이라서.
     // pending/producting/recovering 필터 자체는 요약줄 클릭(openWorkforceStatusSearchApp
     // 등 네이티브 검색)으로 여전히 조회 가능.
-    const WF_FILTERS_APP = [['all','전체'],['dateset','상차일 있는것']];
+    const WF_FILTERS_APP = [['all','전체'],['dateset','상차별']];
     function _wfRenderChipsApp() {
         const wrap = document.getElementById('wfChipsApp');
         if (!wrap) return;
         wrap.innerHTML = WF_FILTERS_APP.map(([k,label]) => {
             const active = k === _wfFilterApp;
-            return `<button type="button" onclick="setWfFilterApp('${k}')" style="flex-shrink:0;border:1px solid ${active?'#0284c7':'var(--border)'};border-radius:14px;padding:4px 10px;font-size:10.5px;font-weight:700;background:${active?'#0284c7':'var(--icon-bg)'};color:${active?'#fff':'var(--text-sub)'};cursor:pointer;-webkit-appearance:none;">${label}</button>`;
+            // "상차별" 칩은 누르면 바로 필터링하지 않고 바텀시트를 열어 날짜를 고르게
+            // 한다(요청, 2026-11-30). 특정 날짜를 골랐으면 칩 글자 자체가 그 날짜로 바뀐다.
+            const isDateset = k === 'dateset';
+            const shownLabel = (isDateset && _wfFilterApp === 'dateset' && _wfDateFilterApp) ? _wfShortDateLabelApp(_wfDateFilterApp) : label;
+            const onclick = isDateset ? 'openWfDateSheet(event)' : `setWfFilterApp('${k}')`;
+            const chevron = isDateset ? ' <i class="fa-solid fa-chevron-down" style="font-size:7px;margin-left:2px;"></i>' : '';
+            return `<button type="button" onclick="${onclick}" style="flex-shrink:0;border:1px solid ${active?'#0284c7':'var(--border)'};border-radius:14px;padding:4px 10px;font-size:10.5px;font-weight:700;background:${active?'#0284c7':'var(--icon-bg)'};color:${active?'#fff':'var(--text-sub)'};cursor:pointer;-webkit-appearance:none;">${shownLabel}${chevron}</button>`;
         }).join('');
     }
     function setWfFilterApp(f) {
         _wfFilterApp = f;
         _wfRenderChipsApp();
         renderWorkforceCardApp();
+    }
+    function _wfShortDateLabelApp(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        if (isNaN(d.getTime())) return dateStr;
+        const WD = ['일','월','화','수','목','금','토'];
+        return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')';
+    }
+    function _wfComputeNeedApp(qty) {
+        if (!qty) return '0명';
+        const lo = Math.ceil(qty / 130) * 2;
+        const hi = Math.ceil(qty / 100) * 2;
+        return lo === hi ? (lo + '명') : (lo + '~' + hi + '명');
+    }
+    // 포장대기/생산중/회수중 원본 배열을 renderWorkforceCardApp과 바텀시트 둘 다 같은
+    // 조건으로 뽑아 쓴다(한 곳만 고치면 어긋나지 않게).
+    function _wfPoolsApp() {
+        const pool0 = allData || [];
+        const norm = s => (s || '').toString().replace(/\s+/g, '');
+        return {
+            pending: pool0.filter(d => d.source === 'stock' && (norm(d.status).includes('포장대기') || norm(d.status).includes('미확인'))),
+            producting: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('생산중')),
+            recovering: pool0.filter(d => d.source === 'standard' && norm(d.status).includes('회수중'))
+        };
+    }
+    function openWfDateSheet(e) {
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        if (_wfFilterApp !== 'dateset') setWfFilterApp('dateset');
+        _wfRenderDateSheetList();
+        const sheet = document.getElementById('wfDateSheet');
+        if (!sheet) return;
+        sheet.style.display = 'flex';
+        _armBackTrap();
+    }
+    function closeWfDateSheet() {
+        const sheet = document.getElementById('wfDateSheet');
+        if (sheet) sheet.style.display = 'none';
+    }
+    function selectWfDateApp(dateStr) {
+        _wfDateFilterApp = dateStr;
+        closeWfDateSheet();
+        setWfFilterApp('dateset');
+    }
+    function _wfRenderDateSheetList() {
+        const listEl = document.getElementById('wfDateSheetList');
+        if (!listEl) return;
+        const { pending, producting, recovering } = _wfPoolsApp();
+        const pool = pending.concat(producting, recovering).filter(d => d.date && d.date !== '-');
+        const byDate = {};
+        pool.forEach(d => { byDate[d.date] = (byDate[d.date] || 0) + (parseInt(d.qty) || 0); });
+        const dates = Object.keys(byDate).sort();
+        const totalQty = pool.reduce((s, d) => s + (parseInt(d.qty) || 0), 0);
+        const rowStyle = active => `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:12px;background:${active ? 'rgba(2,132,199,.18)' : 'var(--icon-bg)'};border:1px solid ${active ? '#0284c7' : 'var(--border)'};cursor:pointer;`;
+        const allRow = `<div onclick="selectWfDateApp(null)" style="${rowStyle(!_wfDateFilterApp)}">
+            <span style="font-size:13px;font-weight:700;color:var(--text);">전체 합계</span>
+            <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${totalQty.toLocaleString()} BOX</span>
+        </div>`;
+        const rows = dates.length ? dates.map(d => `
+            <div onclick="selectWfDateApp('${d}')" style="${rowStyle(_wfDateFilterApp === d)}">
+                <span style="font-size:13px;font-weight:700;color:var(--text);">${_wfShortDateLabelApp(d)}</span>
+                <span style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${byDate[d].toLocaleString()} BOX</span>
+                    <span style="font-size:11.5px;font-weight:700;color:#00E676;">${_wfComputeNeedApp(byDate[d])}</span>
+                </span>
+            </div>`).join('') : '<div style="padding:18px 10px;text-align:center;font-size:12.5px;color:var(--label);">상차일이 입력된 품목이 없습니다</div>';
+        listEl.innerHTML = allRow + rows;
     }
     function renderWorkforceCardApp() {
         _wfRenderChipsApp();
