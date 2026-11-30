@@ -2038,6 +2038,36 @@
                 cb();
             } catch (e) { /* 복사 실패는 조용히 무시 */ }
         }
+        // 화면 갱신 중 오류가 나면 지금까진 console.error로만 조용히 삼켜서, 사용자는
+        // 아무 이유도 모른 채 "조회/검색이 반응 없음"처럼 느껴졌다(요청, 2026-11-30:
+        // "가끔씩 아예 반응을 안할때가있어... 강제 새로고침을 해야만 다시 되돌아오는데").
+        // 눈에 보이는 배너로 바꾸고, 한 단계(차트/달력 등)가 실패해도 나머지 단계는
+        // 계속 돌도록 applyFilters()의 렌더 체인을 단계별로 분리해 감싼다 — 예전엔
+        // 하나라도 터지면 그 뒤로 이어지던 renderTable 등 전부가 같이 멈췄다.
+        let _pkgErrorBannerTimer = null;
+        function _pkgShowErrorBanner(msg) {
+            let bar = document.getElementById('pkgErrorBanner');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'pkgErrorBanner';
+                bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;padding:10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.25);';
+                bar.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="flex-shrink:0;"></i>
+                    <span id="pkgErrorBannerMsg" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                    <button onclick="location.reload()" style="flex-shrink:0;padding:6px 12px;border-radius:6px;border:none;background:#fff;color:#dc2626;font-weight:800;cursor:pointer;">새로고침</button>
+                    <button onclick="document.getElementById('pkgErrorBanner')?.remove()" style="flex-shrink:0;width:26px;height:26px;border:none;background:rgba(255,255,255,.2);color:#fff;border-radius:6px;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>`;
+                document.body.appendChild(bar);
+            }
+            const msgEl = document.getElementById('pkgErrorBannerMsg');
+            if (msgEl) msgEl.textContent = msg;
+            clearTimeout(_pkgErrorBannerTimer);
+            _pkgErrorBannerTimer = setTimeout(() => { const b = document.getElementById('pkgErrorBanner'); if (b) b.remove(); }, 20000);
+        }
+        function _pkgSafeCall(label, fn) {
+            try { fn(); } catch (err) {
+                console.error(label + ' error:', err);
+                _pkgShowErrorBanner('화면 갱신 중 오류(' + label + '): ' + ((err && err.message) || err) + ' — 계속되면 새로고침 해주세요.');
+            }
+        }
         function _pkgShowCopyToast(e, label) {
             const toast = document.createElement('div');
             toast.textContent = label;
