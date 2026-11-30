@@ -4633,6 +4633,8 @@
                 const s = (d.status || '').replace(/\s+/g,'').toLowerCase();
                 if (!(s.includes('포장대기') || s.includes('미확인') || s.includes('미입고') || s.includes('입고'))) return false;
             }
+            // 작업인원 추천 카드의 "상차별" 특정 날짜 — 카드에서 눌러 들어온 조회에만 적용.
+            if (_wfCardDateFilter && d.date !== _wfCardDateFilter) return false;
             if (_mgmtCatKey) {
                 const def = MGMT_STATUS_DEFS.find(sd => sd.key === _mgmtCatKey);
                 if (def && !def.match(d)) return false;
