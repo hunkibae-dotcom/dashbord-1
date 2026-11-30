@@ -7974,6 +7974,9 @@
             const pending = _pendingDetailItems || [];
             const producting = _productingDetailItems || [];
             const recovering = _recoveringDetailItems || [];
+            // 미회수(진행="미입고") 추가(요청, 2026-11-30: "이카드 회수중 하단에
+            // 미회수도 추가시켜줘") — 회수 요청 자체를 아직 안 한 가장 이른 단계.
+            const unreceived = _unreceivedDetailItems || [];
             const sumQty = arr => arr.reduce((s, it) => s + (parseInt(it.qty) || 0), 0);
             const hasDate = it => it.date && it.date !== '-';
             // "상차별" 드롭다운에서 특정 날짜를 골랐으면(요청, 2026-11-30) 그 날짜 것만,
@@ -7982,13 +7985,14 @@
             const pendingBd = _wfFilter === 'dateset' ? pending.filter(hasDate).filter(matchesDate) : pending;
             const productingBd = _wfFilter === 'dateset' ? producting.filter(hasDate).filter(matchesDate) : producting;
             const recoveringBd = _wfFilter === 'dateset' ? recovering.filter(hasDate).filter(matchesDate) : recovering;
-            const pendingQty = sumQty(pendingBd), productingQty = sumQty(productingBd), recoveringQty = sumQty(recoveringBd);
+            const unreceivedBd = _wfFilter === 'dateset' ? unreceived.filter(hasDate).filter(matchesDate) : unreceived;
+            const pendingQty = sumQty(pendingBd), productingQty = sumQty(productingBd), recoveringQty = sumQty(recoveringBd), unreceivedQty = sumQty(unreceivedBd);
 
             let pool;
             if (_wfFilter === 'pending') pool = pending;
             else if (_wfFilter === 'producting') pool = producting;
             else if (_wfFilter === 'recovering') pool = recovering;
-            else pool = pending.concat(producting, recovering); // 'all' | 'dateset'
+            else pool = pending.concat(producting, recovering, unreceived); // 'all' | 'dateset'
             if (_wfFilter === 'dateset') pool = pool.filter(hasDate).filter(matchesDate);
 
             const totalQty = sumQty(pool);
@@ -8002,6 +8006,7 @@
             sv('wfPendingQty', pendingQty.toLocaleString() + ' BOX');
             sv('wfProductingQty', productingQty.toLocaleString() + ' BOX');
             sv('wfRecoveringQty', recoveringQty.toLocaleString() + ' BOX');
+            sv('wfUnreceivedQty', unreceivedQty.toLocaleString() + ' BOX');
 
             // "상차별" 버튼 라벨 — 특정 날짜를 골랐으면 그 날짜를 보여준다.
             const chipLabel = document.getElementById('wfChip_dateset_label');
