@@ -1591,6 +1591,9 @@
         return _pkgNiBaseCodeList().filter(d => {
             const s = _pkgNiSpecMap[d.code] || {};
             if (s.peType) return false;
+            // 제품종류를 이미 알면 PE폼 유형이 규칙으로 자동 산정되므로(요청, 2026-11-30,
+            // PC 웹과 동일) 더 이상 "유형 선택"이 필요한 미구성 품목이 아니다.
+            if (_pkgAutoPeTypeFor(s.productType, d.round)) return false;
             if (!(d.round||'').trim() || d.round === '-') return false;
             const st = (d.status||'').replace(/\s+/g,'');
             if (st === '재고활용') return false;
