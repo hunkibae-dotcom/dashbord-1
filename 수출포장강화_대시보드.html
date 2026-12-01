@@ -16495,6 +16495,7 @@ function peOpenStockDetail(i) {
     document.getElementById('peStockDetailCode').textContent = r.code;
     const modal = document.getElementById('peStockDetailModal');
     modal.dataset.name = r.name; modal.dataset.unit = r.unit;
+    modal.dataset.qty = peIsUsedUp(r.qty) ? '0' : String(peStkQtyNum(r.qty)); // "전수량 소진" 버튼용(요청, 2026-12-01)
     document.getElementById('peUsageForm').style.display = 'none';
     document.getElementById('peUsageQty').value = ''; document.getElementById('peUsageUse').value = '';
     document.getElementById('peStockDetailBody').innerHTML = [
