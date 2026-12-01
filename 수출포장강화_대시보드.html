@@ -4214,7 +4214,16 @@
                         cardRoundFilter.has(_cardRoundKey(item.round, 'date', item.date)) ||
                         cardRoundFilter.has(_cardRoundKey(item.round, 'dueDate', item.dueDate));
 
-                    return matchesDate && matchesRound && matchesCode && matchesColor && matchesNote && matchesStatus && matchesPtype && matchesPcat && matchesPallet && matchesSource && matchesCardRound;
+                    // "상차준비" 토글(요청, 2026-12-01) — 상차일이 있는 품목만 대상으로,
+                    // 비고란의 "상차 준비완료" 표시 유무로 완료/미완료를 가른다.
+                    let matchesShipReady = true;
+                    if (_pkgShipReadyFilter) {
+                        const _hasShipDate = item.date && item.date !== '-';
+                        const _isReady = _hasShipDate && _pkgNoteHasShipReady(item.note);
+                        matchesShipReady = _pkgShipReadyFilter === 'ready' ? _isReady : (_hasShipDate && !_isReady);
+                    }
+
+                    return matchesDate && matchesRound && matchesCode && matchesColor && matchesNote && matchesStatus && matchesPtype && matchesPcat && matchesPallet && matchesSource && matchesCardRound && matchesShipReady;
                 });
 
                 // 건명/제품코드/날짜(3칸) 구글시트 스타일 체크박스 필터(요청, 2026-11-13) —
