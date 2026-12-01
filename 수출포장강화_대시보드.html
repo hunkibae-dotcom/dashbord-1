@@ -16114,8 +16114,17 @@ async function peLoadAll() {
 // window에 올라간다). 이 접근자 함수 하나만 추가해서 건드리지 않고 빌려 쓴다.
 function _rptGetPeOrderRows() { return peOrderRows; }
 
+let _peDataLoaded = false; // 대시보드 진입 시 이미 백그라운드로 받아놨으면 또 안 기다린다(2026-12-01).
 async function openPkgPeFoamView() {
     document.getElementById('pkgPeFoamView').classList.remove('hidden');
+    // 포장강화 대시보드에 들어오는 순간 이미 백그라운드로 받아뒀으면(DOMContentLoaded의
+    // peLoadAll() 선로딩) 또 "불러오는 중..." 화면을 띄우며 기다리지 않고 바로 보여준다
+    // (버그 수정, 2026-12-01: "포장강화를 들어가서 로딩 후 PE폼을 들어가면 또 따로
+    // 로딩을 하는 에러가있으니").
+    if (_peDataLoaded) {
+        if (!pePnInited) { pePnInited = true; peInitOrderForm(); }
+        return;
+    }
     const ov = document.getElementById('peInitLoadingOverlay');
     if (ov) ov.style.display = 'flex';
     const loaded = await peLoadAll();
