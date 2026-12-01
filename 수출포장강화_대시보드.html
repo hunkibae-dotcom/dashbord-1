@@ -7956,7 +7956,10 @@
             const rowStyle = active => `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;cursor:pointer;${active ? 'background:rgba(2,132,199,.25);' : ''}`;
             const allRow = `<div onclick="selectWfDate(null)" style="${rowStyle(!_wfDateFilter)}margin-bottom:4px;border-bottom:1px solid rgba(148,163,184,.2);">
                 <span style="font-size:12.5px;color:#1E293B;font-weight:700;">전체 합계</span>
-                <span style="font-size:12px;color:#38BDF8;font-weight:800;">${totalQty.toLocaleString()} BOX</span>
+                <span style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12px;color:#38BDF8;font-weight:800;">${totalQty.toLocaleString()} BOX</span>
+                    <span style="font-size:11px;color:#F59E0B;font-weight:700;">${_wfDaysNeeded(totalQty)}day 소요</span>
+                </span>
             </div>`;
             const rows = dates.length ? dates.map(d => `
                 <div onclick="selectWfDate('${d}')" style="${rowStyle(_wfDateFilter === d)}">
@@ -7964,6 +7967,7 @@
                     <span style="display:flex;align-items:center;gap:8px;">
                         <span style="font-size:12px;color:#38BDF8;font-weight:800;">${byDate[d].toLocaleString()} BOX</span>
                         <span style="font-size:11px;color:#00E676;font-weight:700;">${_wfComputeNeed(byDate[d])}</span>
+                        <span style="font-size:11px;color:#F59E0B;font-weight:700;">${_wfDaysNeeded(byDate[d])}day 소요</span>
                     </span>
                 </div>`).join('') : '<div style="padding:14px 9px;text-align:center;font-size:12px;color:#64748B;">상차일이 입력된 품목이 없습니다</div>';
             listEl.innerHTML = allRow + rows;
