@@ -16538,9 +16538,53 @@ function peRenderStock() {
           <td style="padding:8px;">${r.unit}</td>
           <td style="padding:8px;">${r.type}</td>
           <td style="padding:8px;">${r.site}</td>
-          <td style="padding:8px;">${r.note}</td>
+          <td style="padding:8px;cursor:text;" onclick="event.stopPropagation();_peEditNoteCell(this,${r.row})" title="클릭해서 비고 수정">${_pkgEscHtml(r.note)}</td>
         </tr>`;
     }).join('') : '<tr><td colspan="11" style="padding:20px;text-align:center;color:var(--pe-label);">해당하는 재고가 없습니다</td></tr>';
+}
+// 비고 칸 바로 수정(요청, 2026-12-01: "비고 칼럼 클릭 시 비고란 수정가능하게해줘") —
+// 행 전체를 누르면 상세 팝업이 열리는 기존 동작과 겹치지 않게, 비고 칸만 stopPropagation
+// 해서 그 자리에서 입력창으로 바꾼다. row는 시트 실제 행 번호(PE_STK 시트 K열).
+function _peEditNoteCell(td, row) {
+    if (td.querySelector('input')) return; // 이미 수정 중
+    const current = (peStockRows.find(r => r.row === row) || {}).note || '';
+    td.innerHTML = '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = current;
+    input.className = 'pe-select';
+    input.style.cssText = 'width:100%;box-sizing:border-box;padding:4px 6px;font-size:12.5px;';
+    td.appendChild(input);
+    input.focus();
+    input.select();
+    input.addEventListener('click', e => e.stopPropagation());
+    input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') input.blur();
+        else if (e.key === 'Escape') { input.dataset.cancel = '1'; input.blur(); }
+    });
+    input.addEventListener('blur', () => _peSaveNoteCell(td, row, input));
+}
+async function _peSaveNoteCell(td, row, input) {
+    if (input.dataset.cancel === '1') { peRenderStock(); return; }
+    const newNote = input.value.trim();
+    const r = peStockRows.find(x => x.row === row);
+    if (r && r.note === newNote) { peRenderStock(); return; } // 변경 없으면 저장 호출 생략
+    td.textContent = newNote;
+    try {
+        const qs = new URLSearchParams({ action: 'updateStockNote', row, note: newNote });
+        const res = await fetch(peGasUrl() + '?' + qs.toString(), { signal: AbortSignal.timeout(15000) });
+        const json = await res.json().catch(() => null);
+        if (json && json.status === 'success') {
+            if (r) r.note = newNote;
+            peShowToast('비고 저장됨');
+        } else {
+            peShowToast('저장 실패: ' + (json && json.message || '알 수 없는 오류'));
+            peRenderStock();
+        }
+    } catch (e) {
+        peShowToast('네트워크 오류로 저장 실패');
+        peRenderStock();
+    }
 }
 function peOpenStockDetail(i) {
     const r = _peStockFiltered[i];
