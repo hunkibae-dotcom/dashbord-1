@@ -5678,7 +5678,10 @@
         const rowStyle = active => `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:12px;background:${active ? 'rgba(2,132,199,.18)' : 'var(--icon-bg)'};border:1px solid ${active ? '#0284c7' : 'var(--border)'};cursor:pointer;`;
         const allRow = `<div onclick="selectWfDateApp(null)" style="${rowStyle(!_wfDateFilterApp)}">
             <span style="font-size:13px;font-weight:700;color:var(--text);">전체 합계</span>
-            <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${totalQty.toLocaleString()} BOX</span>
+            <span style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${totalQty.toLocaleString()} BOX</span>
+                <span style="font-size:11px;font-weight:700;color:#F59E0B;">${_wfDaysNeededApp(totalQty)}day 소요</span>
+            </span>
         </div>`;
         const rows = dates.length ? dates.map(d => `
             <div onclick="selectWfDateApp('${d}')" style="${rowStyle(_wfDateFilterApp === d)}">
@@ -5686,6 +5689,7 @@
                 <span style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${byDate[d].toLocaleString()} BOX</span>
                     <span style="font-size:11.5px;font-weight:700;color:#00E676;">${_wfComputeNeedApp(byDate[d])}</span>
+                    <span style="font-size:11px;font-weight:700;color:#F59E0B;">${_wfDaysNeededApp(byDate[d])}day 소요</span>
                 </span>
             </div>`).join('') : '<div style="padding:18px 10px;text-align:center;font-size:12.5px;color:var(--label);">상차일이 입력된 품목이 없습니다</div>';
         listEl.innerHTML = allRow + rows;
