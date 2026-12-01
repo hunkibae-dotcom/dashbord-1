@@ -5624,6 +5624,12 @@
         const hi = Math.ceil(qty / 100) * 2;
         return { lo, hi };
     }
+    // 완료 예정 일수(PC 웹과 동일, 요청 2026-12-01) — "2명이서 하루 100~130 BOX" 중
+    // 생산성 좋은 날(130) 기준으로, 고정 2명이 며칠 걸리는지 보여준다.
+    function _wfDaysNeededApp(qty) {
+        if (!qty) return 0;
+        return Math.ceil(qty / 130);
+    }
     function _wfComputeNeedApp(qty) {
         const r = _wfNeedRangeApp(qty);
         if (!r) return '0명';
