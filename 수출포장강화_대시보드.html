@@ -7948,7 +7948,9 @@
             _wfDateFilter = dateStr;
             const dd = document.getElementById('wfDateDropdown');
             if (dd) dd.classList.add('hidden');
-            setWfFilter('dateset');
+            // "전체 합계"(dateStr=null)를 고르면 왼쪽 "전체" 칩과 같은 상태가 되어야
+            // 한다(요청, 2026-12-01: "전체 합계클릭하면 왼쪽의 전체필터가 선택되어있어야해").
+            setWfFilter(dateStr ? 'dateset' : 'all');
         }
         function _wfShortDateLabel(dateStr) {
             const d = new Date(dateStr + 'T00:00:00');
