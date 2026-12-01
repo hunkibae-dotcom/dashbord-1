@@ -16097,6 +16097,7 @@ async function peLoadAll() {
         peRenderHistory();
         peRenderStock();
         peRenderMaster();
+        _peDataLoaded = true; // 한 번 성공하면 openPkgPeFoamView()가 또 안 기다리게(2026-12-01).
         return true;
     } catch (e) {
         document.getElementById('peSub').textContent = '데이터를 불러오지 못했습니다: ' + e.message + ' (다시 열면 재시도합니다)';
