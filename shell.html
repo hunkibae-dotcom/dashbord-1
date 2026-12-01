@@ -444,7 +444,13 @@
                             <i class="fa-solid fa-users" style="font-size:15px;color:#00B0FF;"></i>
                             <span style="font-size:15.5px;font-weight:800;color:var(--text);">금일 작업계획</span>
                         </span>
-                        <span id="wfTodayDateApp" style="font-size:10.5px;color:var(--label);font-weight:700;">-</span>
+                        <span style="text-align:right;flex-shrink:0;">
+                            <span id="wfTodayDateApp" style="display:block;font-size:10.5px;color:var(--label);font-weight:700;">-</span>
+                            <span id="wfDateRoundSummaryApp" style="display:none;margin-top:2px;">
+                                <span id="wfDateRoundSummaryTextApp" style="font-size:9px;color:var(--label);font-weight:600;"></span>
+                                <button type="button" onclick="event.stopPropagation();openWfDateRoundDetailApp()" style="margin-left:4px;font-size:9px;font-weight:700;color:#00B0FF;background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;-webkit-appearance:none;">상세차수보기</button>
+                            </span>
+                        </span>
                     </div>
                     <div id="wfChipsApp" class="no-scrollbar" style="display:flex;gap:5px;overflow-x:auto;white-space:nowrap;padding-bottom:1px;"></div>
                     <div style="display:flex;gap:8px;">
@@ -4024,13 +4030,15 @@
         } catch (e) { /* 복사 실패는 조용히 무시 */ }
     }
     function _sfBulkRowFields(d) {
-        return [d.round || '', d.code || '', (d.color && d.color !== '-') ? d.color : '', d.qty != null ? d.qty : ''];
+        // 맨 왼쪽에 제품구분 추가(요청, 2026-12-01).
+        const cat = (d.div || d.country || '').toString().replace(/\s+/g, '').trim() || '미지정';
+        return [cat, d.round || '', d.code || '', (d.color && d.color !== '-') ? d.color : '', d.qty != null ? d.qty : ''];
     }
     async function _sfBulkCopySelected(e) {
         if (e) { e.stopPropagation(); e.preventDefault(); }
         const items = (window._srLastDeduped || []).filter(d => _sfSelected.has(_sfItemKey(d)));
         if (!items.length) return;
-        const label = items.length + '건 복사됨 (건명/제품코드/색상/수량, 표에 붙여넣기 가능)';
+        const label = items.length + '건 복사됨 (제품구분/건명/제품코드/색상/수량, 표에 붙여넣기 가능)';
         const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const plainText = items.map(d => _sfBulkRowFields(d).join('\t')).join('\n');
         if (navigator.clipboard && window.ClipboardItem) {
@@ -5603,9 +5611,11 @@
     // 나오는데, 실제로는 1명으로도 충분할 수 있다 — 최소값을 1까지 낮춰 범위로
     // 보여준다(요청, 2026-11-30, PC 웹과 동일: "수량이 50box이하라면 필요인원을
     // 1~2명으로 해줘").
+    // 필요인원은 2명 단위(짝수)로만 투입하므로 항상 짝수여야 한다(요청, 2026-12-01,
+    // PC 웹과 동일: "필요인원은 무조건 짝수로 맞춰줘" — 50 BOX 이하를 "1~2명"으로
+    // 보여주던 건 1명이라는 홀수가 섞여서 되돌림).
     function _wfNeedRangeApp(qty) {
         if (!qty) return null;
-        if (qty <= 50) return { lo: 1, hi: 2 };
         const lo = Math.ceil(qty / 130) * 2;
         const hi = Math.ceil(qty / 100) * 2;
         return { lo, hi };
@@ -5708,6 +5718,61 @@
         // 바텀시트가 열려있는 채로 다시 그려질 수도 있으니(예: 자동 동기화), 내용도 최신으로.
         const sheetEl = document.getElementById('wfDateSheet');
         if (sheetEl && sheetEl.style.display === 'flex') _wfRenderDateSheetList();
+
+        // "상차별"에서 특정 날짜를 골랐으면, 날짜 밑에 어떤 차수(건명) 품목인지 요약해서
+        // 보여주고 "상세차수보기"로 전체 목록을 볼 수 있게 한다(요청, 2026-12-01, PC
+        // 웹과 동일).
+        const summaryEl = document.getElementById('wfDateRoundSummaryApp');
+        const summaryTextEl = document.getElementById('wfDateRoundSummaryTextApp');
+        if (_wfFilterApp === 'dateset' && _wfDateFilterApp) {
+            const byRound = {};
+            pending.concat(producting, recovering, unreceived).filter(d => d.date === _wfDateFilterApp).forEach(d => {
+                const r = (d.round || '').toString().trim() || '(건명없음)';
+                byRound[r] = (byRound[r] || 0) + (parseInt(d.qty) || 0);
+            });
+            _wfCurrentDateRoundsApp = Object.keys(byRound).map(r => ({ round: r, qty: byRound[r] }));
+            if (summaryEl) summaryEl.style.display = _wfCurrentDateRoundsApp.length ? 'block' : 'none';
+            if (summaryTextEl) {
+                summaryTextEl.textContent = _wfCurrentDateRoundsApp.length
+                    ? (_wfCurrentDateRoundsApp[0].round + (_wfCurrentDateRoundsApp.length > 1 ? ' 외 ' + (_wfCurrentDateRoundsApp.length - 1) + '건' : ''))
+                    : '';
+            }
+        } else {
+            _wfCurrentDateRoundsApp = [];
+            if (summaryEl) summaryEl.style.display = 'none';
+        }
+    }
+    let _wfCurrentDateRoundsApp = [];
+    function openWfDateRoundDetailApp() {
+        if (!_wfCurrentDateRoundsApp.length) return;
+        const titleEl = document.getElementById('wfDateRoundDetailTitleApp');
+        if (titleEl) titleEl.textContent = (_wfDateFilterApp ? _wfShortDateLabelApp(_wfDateFilterApp) + ' ' : '') + '차수 목록 (' + _wfCurrentDateRoundsApp.length + '건)';
+        const listEl = document.getElementById('wfDateRoundDetailListApp');
+        if (listEl) {
+            listEl.innerHTML = _wfCurrentDateRoundsApp.map(r => `
+                <div onclick="_wfFilterSearchByRoundApp('${r.round.replace(/'/g, "\\'")}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:12px;background:var(--icon-bg);border:1px solid var(--border);cursor:pointer;">
+                    <span style="font-size:13px;font-weight:700;color:var(--text);">${r.round}</span>
+                    <span style="font-size:12.5px;font-weight:800;color:#38BDF8;">${r.qty.toLocaleString()} BOX</span>
+                </div>`).join('');
+        }
+        const sheet = document.getElementById('wfDateRoundDetailSheet');
+        if (sheet) { sheet.style.display = 'flex'; _armBackTrap(); }
+    }
+    function closeWfDateRoundDetailApp() {
+        const sheet = document.getElementById('wfDateRoundDetailSheet');
+        if (sheet) sheet.style.display = 'none';
+    }
+    function _wfFilterSearchByRoundApp(round) {
+        closeWfDateRoundDetailApp();
+        closeWfDateSheet();
+        _kpiPendingFilterActive = false; _schRoundFilterSet = null; _mgmtCatKey = null; _wfCardDateFilter = null;
+        _sfSourceFilter = ''; _sfStatusFilters.clear();
+        _updateSfSourceButtons();
+        openView('viewSearch');
+        ['sf_round','sf_code','sf_color','sf_country','sf_pallet','sf_dateFrom','sf_dateTo'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const roundInput = document.getElementById('sf_round');
+        if (roundInput) roundInput.value = round;
+        runSearch();
     }
     // 생산중/회수중 박스 — 예전엔 openPkgMgmtFilterOverlay(PC 화면을 iframe으로 띄우는
     // 방식)를 썼는데, 불러오는 동안 "불러오기중" 표시만 뜨고 별도 대시보드 창이 나와
@@ -7489,6 +7554,7 @@
         if (isOpen('workLogHistoryModal'))  { closeWorkLogHistoryModal();   return true; }
         if (isOpen('workCardActionSheet'))  { closeWorkCardActions();       return true; }
         if (isOpen('wfDateSheet'))          { closeWfDateSheet();           return true; }
+        if (isOpen('wfDateRoundDetailSheet')) { closeWfDateRoundDetailApp(); return true; }
         if (isOpen('settingsModal'))        { closeModal('settingsModal');  return true; }
         if (isOpen('searchSubMenu'))        { closeSearchSub();             return true; }
         if (isOpen('pkgSubMenu'))           { closePkgSub();                return true; }
@@ -7884,6 +7950,20 @@
       </button>
     </div>
     <div id="wfDateSheetList" style="display:flex;flex-direction:column;gap:7px;"></div>
+  </div>
+</div>
+
+<!-- ── 금일 작업계획 "상차별" 날짜 선택 시 해당 차수 상세보기(요청, 2026-12-01) ── -->
+<div id="wfDateRoundDetailSheet" onclick="if(event.target===this)closeWfDateRoundDetailApp()" style="display:none;position:fixed;inset:0;z-index:86;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);">
+  <div style="background:var(--panel);border-radius:20px 20px 0 0;padding:18px;width:100%;max-width:520px;max-height:70vh;overflow-y:auto;box-sizing:border-box;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+      <span id="wfDateRoundDetailTitleApp" style="font-size:14.5px;font-weight:800;color:var(--text);">차수 목록</span>
+      <button onclick="closeWfDateRoundDetailApp()" style="width:28px;height:28px;border-radius:9px;border:none;background:var(--icon-bg);color:var(--text-sub);display:flex;align-items:center;justify-content:center;">
+        <i class="fa-solid fa-xmark" style="font-size:12px;"></i>
+      </button>
+    </div>
+    <div style="font-size:11px;color:var(--label);margin:6px 0 2px;">누르면 그 건명으로 제품검색이 필터링됩니다.</div>
+    <div id="wfDateRoundDetailListApp" style="display:flex;flex-direction:column;gap:7px;margin-top:8px;"></div>
   </div>
 </div>
 </body>

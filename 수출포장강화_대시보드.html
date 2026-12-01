@@ -945,7 +945,13 @@
                             <h3 class="text-[19.5px] font-bold text-white flex items-center gap-1.5 whitespace-nowrap">
                                 <i class="fa-solid fa-users text-accentBlue"></i> 금일 작업계획
                             </h3>
-                            <span id="card1TodayDateLabel" class="text-[13.5px] text-slate-400 font-semibold">-</span>
+                            <div style="text-align:right;">
+                                <span id="card1TodayDateLabel" class="text-[13.5px] text-slate-400 font-semibold">-</span>
+                                <div id="wfDateRoundSummary" style="display:none;margin-top:3px;">
+                                    <span id="wfDateRoundSummaryText" style="font-size:11px;color:#94A3B8;font-weight:600;"></span>
+                                    <button type="button" onclick="openWfDateRoundDetail()" style="margin-left:6px;font-size:10.5px;font-weight:700;color:#38BDF8;background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;">상세차수보기</button>
+                                </div>
+                            </div>
                         </div>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
                             <button type="button" onclick="setWfFilter('all')" id="wfChip_all" class="wf-chip">전체</button>
@@ -5178,6 +5184,12 @@
             const pageData = state.filteredData.slice(_pkgPageStart, _pkgPageStart + _pkgPageSize);
 
             pageData.forEach((item, _pageIdx) => {
+                // 방어 코드(요청, 2026-12-01: "표 그리는 중 오류: Cannot read properties of
+                // undefined (reading 'round')") — state.filteredData 안에 빈 자리(undefined)가
+                // 섞여 있으면 이 행 하나가 아니라 표 전체가 멈췄다. 빈 자리는 건너뛰고,
+                // 그 외 이 행에서만 터지는 예외도 표 전체를 막지 않도록 행 단위로 감싼다.
+                if (!item) { console.warn('renderTable: skipped empty row at index', _pkgPageStart + _pageIdx); return; }
+                try {
                 const _rowIdx = _pkgPageStart + _pageIdx;
                 const tr = document.createElement('tr');
                 // 상차 준비완료 행 강조(요청, 2026-10-28, 투명도 30%로 조정 2026-10-29) —
@@ -5314,6 +5326,9 @@
                             <div class="flex justify-between"><span>적재</span><span style="color:${_isShipped?(item.status==='피킹'?'#A78BFA':'#34D399'):'#CBD5E1'}">${_pallet}</span></div>
                         </div>
                     </div>`);
+                } catch (err) {
+                    console.error('renderTable: row error (code=' + (item && item.code) + ', round=' + (item && item.round) + '):', err);
+                }
             });
 
             if (cardsWrap) cardsWrap.innerHTML = cardHtmlParts.join('');
@@ -7949,10 +7964,9 @@
         // 걸 하한(lo)으로만 보여준다 — 기준치(100)보다 적게 필요하다고는 안 보여준다.
         function _wfComputeNeed(qty) {
             if (!qty) return '0';
-            // 수량이 적을 때(50 BOX 이하)는 공식대로면 항상 "2명"으로만 나오는데, 실제로는
-            // 1명으로도 충분할 수 있다 — 최소값을 1까지 낮춰 범위로 보여준다(요청,
-            // 2026-11-30: "수량이 50box이하라면 필요인원을 1~2명으로 해줘").
-            if (qty <= 50) return '1~2명';
+            // 필요인원은 2명 단위(짝수)로만 투입하므로 항상 짝수여야 한다(요청,
+            // 2026-12-01: "필요인원은 무조건 짝수로 맞춰줘" — 50 BOX 이하를 "1~2명"으로
+            // 보여주던 건 1명이라는 홀수가 섞여서 되돌림).
             const lo = Math.ceil(qty / 130) * 2; // 생산성 좋은 날(2명당 최대 130 BOX) 기준
             const hi = Math.ceil(qty / 100) * 2;  // 평소 기준(2명당 100 BOX)
             return lo === hi ? (lo + '명') : (lo + '~' + hi + '명');
@@ -8001,6 +8015,60 @@
             // 드롭다운이 열려있는 채로 다시 그려질 수도 있으니(예: 자동 동기화), 내용도 최신으로.
             const dd = document.getElementById('wfDateDropdown');
             if (dd && !dd.classList.contains('hidden')) _wfRenderDateDropdown();
+
+            // "상차별"에서 특정 날짜를 골랐으면, 날짜 밑에 어떤 차수(건명) 품목인지
+            // 요약해서 보여주고 "상세차수보기"로 전체 목록을 볼 수 있게 한다(요청,
+            // 2026-12-01: "오른쪽 날짜 밑에 어떤 차수품목인지 표시좀해줘 상세차수보기
+            // 버튼도 추가하고").
+            const summaryEl = document.getElementById('wfDateRoundSummary');
+            const summaryTextEl = document.getElementById('wfDateRoundSummaryText');
+            if (_wfFilter === 'dateset' && _wfDateFilter) {
+                _wfCurrentDateRounds = (() => {
+                    const datedPool = pending.concat(producting, recovering, unreceived).filter(it => it.date === _wfDateFilter);
+                    const byRound = {};
+                    datedPool.forEach(it => {
+                        const r = (it.round || '').toString().trim() || '(건명없음)';
+                        byRound[r] = (byRound[r] || 0) + (parseInt(it.qty) || 0);
+                    });
+                    return Object.keys(byRound).map(r => ({ round: r, qty: byRound[r] }));
+                })();
+                if (summaryEl) summaryEl.style.display = _wfCurrentDateRounds.length ? 'block' : 'none';
+                if (summaryTextEl) {
+                    summaryTextEl.textContent = _wfCurrentDateRounds.length
+                        ? (_wfCurrentDateRounds[0].round + (_wfCurrentDateRounds.length > 1 ? ' 외 ' + (_wfCurrentDateRounds.length - 1) + '건' : ''))
+                        : '';
+                }
+            } else {
+                _wfCurrentDateRounds = [];
+                if (summaryEl) summaryEl.style.display = 'none';
+            }
+        }
+        let _wfCurrentDateRounds = [];
+        function openWfDateRoundDetail() {
+            if (!_wfCurrentDateRounds.length) return;
+            const titleEl = document.getElementById('wfDateRoundDetailTitle');
+            if (titleEl) titleEl.textContent = (_wfDateFilter ? _wfShortDateLabel(_wfDateFilter) + ' ' : '') + '차수 목록 (' + _wfCurrentDateRounds.length + '건)';
+            const listEl = document.getElementById('wfDateRoundDetailList');
+            if (listEl) {
+                listEl.innerHTML = _wfCurrentDateRounds.map(r => `
+                    <div onclick="_wfFilterTableByRound('${_jsAttr(r.round)}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;cursor:pointer;">
+                        <span style="font-size:13px;font-weight:700;color:#1e293b;">${r.round}</span>
+                        <span style="font-size:12.5px;font-weight:800;color:#0284c7;">${r.qty.toLocaleString()} BOX</span>
+                    </div>`).join('');
+            }
+            document.getElementById('wfDateRoundDetailModal').style.display = 'flex';
+        }
+        function closeWfDateRoundDetail() {
+            document.getElementById('wfDateRoundDetailModal').style.display = 'none';
+        }
+        function _wfFilterTableByRound(round) {
+            closeWfDateRoundDetail();
+            const roundInput = document.getElementById('roundFilter');
+            if (roundInput) roundInput.value = round;
+            cardRoundFilter = null;
+            applyFilters();
+            const tableEl = document.getElementById('tablePanel');
+            if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         function updateCard1Stats() {
@@ -10062,21 +10130,22 @@
         // 제품코드, 색상, 수량을 복사하는거지 표처럼말이야"). 엑셀에 붙여넣으면
         // 한 셀에 한 값씩, 선택한 행 수만큼 아래로 채워진다.
         function _pkgBulkRowFields(it) {
-            return [it.round || '', it.code || '', it.color || '', it.qty != null ? it.qty : ''];
+            // 맨 왼쪽에 제품구분 추가(요청, 2026-12-01).
+            return [it.cat || '', it.round || '', it.code || '', it.color || '', it.qty != null ? it.qty : ''];
         }
         function _pkgBulkCopySelected(e) {
             if (!_pkgBulkItems.length) return;
             const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const htmlRows = _pkgBulkItems.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
             const plainText = _pkgBulkItems.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
-            _pkgCopyRowsAsTable(htmlRows, plainText, e, _pkgBulkItems.length + '건 복사됨 (건명/제품코드/색상/수량, 표에 붙여넣기 가능)');
+            _pkgCopyRowsAsTable(htmlRows, plainText, e, _pkgBulkItems.length + '건 복사됨 (제품구분/건명/제품코드/색상/수량, 표에 붙여넣기 가능)');
         }
 
         function pkgOpenBulkModal() {
             _pkgBulkItems = Array.from(_pkgSelectedKeys).map(key => {
                 const item = window._pkgRowMap && window._pkgRowMap[key];
                 if (!item) return null;
-                return { key: key, code: item.code || '', round: item.round || '', color: _pkgNormColor(item.color), qty: parseFloat(item.qty) || 0 };
+                return { key: key, code: item.code || '', round: item.round || '', color: _pkgNormColor(item.color), qty: parseFloat(item.qty) || 0, cat: _pkgItemProductCat(item) };
             }).filter(Boolean);
 
             if (_pkgBulkItems.length === 0) {
@@ -17908,7 +17977,10 @@ async function peExportOrderXlsx(ordNo, meta, items) {
             <div><div style="font-size:15px;font-weight:800;color:#1e293b;" id="peStockDetailTitle"></div><div style="font-size:11px;color:#94a3b8;font-family:monospace;margin-top:4px;" id="peStockDetailCode"></div></div>
             <button onclick="peCloseStockDetail()" style="border:none;background:transparent;color:#94a3b8;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <button onclick="peToggleUsageForm()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #E8590C;color:#E8590C;background:rgba(232,89,12,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:14px;"><i class="fa-solid fa-arrow-right-from-bracket"></i> 소요</button>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button onclick="peToggleUsageForm()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #E8590C;color:#E8590C;background:rgba(232,89,12,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-arrow-right-from-bracket"></i> 소요</button>
+            <button onclick="peConsumeFullQty()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #DC2626;color:#DC2626;background:rgba(220,38,38,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-check-double"></i> 전수량 소진</button>
+        </div>
         <div id="peUsageForm" style="display:none;flex-direction:column;gap:10px;background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:16px;">
             <div style="display:flex;gap:8px;align-items:center;"><label style="width:52px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#64748b;">수량</label><input type="number" id="peUsageQty" placeholder="개수" class="pe-select" style="flex:1;"></div>
             <div style="display:flex;gap:8px;align-items:center;"><label style="width:52px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#64748b;">사용처</label><input type="text" id="peUsageUse" placeholder="선택 입력" class="pe-select" style="flex:1;"></div>
@@ -18775,6 +18847,18 @@ function onNativeScanResult(raw) {
             </div>
             <button id="rptDownloadBtn" onclick="pkgGenerateReport()" style="padding:11px;border-radius:10px;border:none;background:#0284c7;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;"><i class="fa-solid fa-download"></i> 다운로드</button>
         </div>
+    </div>
+</div>
+
+<!-- ── 금일 작업계획 "상차별" 날짜 선택 시 해당 차수 상세보기(요청, 2026-12-01) ── -->
+<div id="wfDateRoundDetailModal" onclick="if(event.target===this)closeWfDateRoundDetail()" style="display:none;position:fixed;inset:0;z-index:240;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px 26px;width:420px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.18);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <div id="wfDateRoundDetailTitle" style="font-size:16px;font-weight:800;color:#1e293b;">상차일 차수 목록</div>
+            <button onclick="closeWfDateRoundDetail()" style="width:28px;height:28px;border-radius:8px;border:none;background:#f8fafc;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin:6px 0 2px;">행을 누르면 그 건명으로 표를 필터링합니다.</div>
+        <div id="wfDateRoundDetailList" style="overflow-y:auto;margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
     </div>
 </div>
 
