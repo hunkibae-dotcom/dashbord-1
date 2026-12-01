@@ -5738,9 +5738,11 @@
         // 웹과 동일).
         const summaryEl = document.getElementById('wfDateRoundSummaryApp');
         const summaryTextEl = document.getElementById('wfDateRoundSummaryTextApp');
-        if (_wfFilterApp === 'dateset' && _wfDateFilterApp) {
+        const daysEl = document.getElementById('wfDateDaysNeededApp');
+        if (_wfFilterApp === 'dateset') {
             const byRound = {};
-            pending.concat(producting, recovering, unreceived).filter(d => d.date === _wfDateFilterApp).forEach(d => {
+            pending.concat(producting, recovering, unreceived).filter(hasDate)
+                .filter(d => !_wfDateFilterApp || d.date === _wfDateFilterApp).forEach(d => {
                 const r = (d.round || '').toString().trim() || '(건명없음)';
                 byRound[r] = (byRound[r] || 0) + (parseInt(d.qty) || 0);
             });
@@ -5751,6 +5753,7 @@
                     ? (_wfCurrentDateRoundsApp[0].round + (_wfCurrentDateRoundsApp.length > 1 ? ' 외 ' + (_wfCurrentDateRoundsApp.length - 1) + '건' : ''))
                     : '';
             }
+            if (daysEl) daysEl.textContent = totalQty ? (_wfDaysNeededApp(totalQty) + 'day 소요') : '';
         } else {
             _wfCurrentDateRoundsApp = [];
             if (summaryEl) summaryEl.style.display = 'none';
