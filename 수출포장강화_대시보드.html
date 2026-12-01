@@ -8041,15 +8041,18 @@
             const dd = document.getElementById('wfDateDropdown');
             if (dd && !dd.classList.contains('hidden')) _wfRenderDateDropdown();
 
-            // "상차별"에서 특정 날짜를 골랐으면, 날짜 밑에 어떤 차수(건명) 품목인지
-            // 요약해서 보여주고 "상세차수보기"로 전체 목록을 볼 수 있게 한다(요청,
-            // 2026-12-01: "오른쪽 날짜 밑에 어떤 차수품목인지 표시좀해줘 상세차수보기
-            // 버튼도 추가하고").
+            // "상차별"에서 특정 날짜(또는 전체 합계)를 골랐으면, 날짜 밑에 어떤 차수(건명)
+            // 품목인지 요약해서 보여주고 "상세차수보기"로 전체 목록을, 그 아래에는 완료
+            // 예정 일수를 굵게 보여준다(요청, 2026-12-01: "해당 날짜선택 시... 상세차수
+            // 보기 아래에도 필요날짜소요량을... 전체수량도 포함해서 각각 날짜나 전체로
+            // 선택했을때... N day 소요 이런식으로").
             const summaryEl = document.getElementById('wfDateRoundSummary');
             const summaryTextEl = document.getElementById('wfDateRoundSummaryText');
-            if (_wfFilter === 'dateset' && _wfDateFilter) {
+            const daysEl = document.getElementById('wfDateDaysNeeded');
+            if (_wfFilter === 'dateset') {
                 _wfCurrentDateRounds = (() => {
-                    const datedPool = pending.concat(producting, recovering, unreceived).filter(it => it.date === _wfDateFilter);
+                    const datedPool = pending.concat(producting, recovering, unreceived).filter(hasDate)
+                        .filter(it => !_wfDateFilter || it.date === _wfDateFilter);
                     const byRound = {};
                     datedPool.forEach(it => {
                         const r = (it.round || '').toString().trim() || '(건명없음)';
@@ -8063,6 +8066,7 @@
                         ? (_wfCurrentDateRounds[0].round + (_wfCurrentDateRounds.length > 1 ? ' 외 ' + (_wfCurrentDateRounds.length - 1) + '건' : ''))
                         : '';
                 }
+                if (daysEl) daysEl.textContent = totalQty ? (_wfDaysNeeded(totalQty) + 'day 소요') : '';
             } else {
                 _wfCurrentDateRounds = [];
                 if (summaryEl) summaryEl.style.display = 'none';
