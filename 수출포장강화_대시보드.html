@@ -18085,11 +18085,16 @@ async function peExportOrderXlsx(ordNo, meta, items) {
         <div style="display:flex;gap:8px;margin-bottom:14px;">
             <button onclick="peToggleUsageForm()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #E8590C;color:#E8590C;background:rgba(232,89,12,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-arrow-right-from-bracket"></i> 소요</button>
             <button onclick="peConsumeFullQty()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #DC2626;color:#DC2626;background:rgba(220,38,38,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-check-double"></i> 전수량 소진</button>
+            <button onclick="peToggleAddForm()" style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid #15803D;color:#15803D;background:rgba(21,128,61,.08);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fa-solid fa-plus"></i> 추가</button>
         </div>
         <div id="peUsageForm" style="display:none;flex-direction:column;gap:10px;background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:16px;">
             <div style="display:flex;gap:8px;align-items:center;"><label style="width:52px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#64748b;">수량</label><input type="number" id="peUsageQty" placeholder="개수" class="pe-select" style="flex:1;"></div>
             <div style="display:flex;gap:8px;align-items:center;"><label style="width:52px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#64748b;">사용처</label><input type="text" id="peUsageUse" placeholder="선택 입력" class="pe-select" style="flex:1;"></div>
             <button id="peUsageSubmitBtn" onclick="peSubmitUsage()" style="border:none;background:linear-gradient(135deg,#FF9F1C,#E8590C);color:#fff;font-weight:800;font-size:12.5px;padding:9px;border-radius:9px;cursor:pointer;">소요 등록</button>
+        </div>
+        <div id="peAddForm" style="display:none;flex-direction:column;gap:10px;background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:16px;">
+            <div style="display:flex;gap:8px;align-items:center;"><label style="width:52px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#64748b;">수량</label><input type="number" id="peAddQty" placeholder="추가할 개수" class="pe-select" style="flex:1;"></div>
+            <button id="peAddSubmitBtn" onclick="peSubmitStockAdd()" style="border:none;background:linear-gradient(135deg,#34D399,#15803D);color:#fff;font-weight:800;font-size:12.5px;padding:9px;border-radius:9px;cursor:pointer;">수량 추가</button>
         </div>
         <div id="peStockDetailBody"></div>
     </div>
