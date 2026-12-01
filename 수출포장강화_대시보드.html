@@ -16665,6 +16665,19 @@ function peToggleUsageForm() {
     f.style.display = f.style.display === 'flex' ? 'none' : 'flex';
     if (f.style.display === 'flex') document.getElementById('peUsageQty').focus();
 }
+// "전수량 소진" — 소요 수량을 일일이 입력하지 않고, 지금 이 발주 행에 남아있는 수량
+// 전부를 한 번에 소요 등록한다(요청, 2026-12-01: "소요버튼 오른쪽에 전수량 소진버튼도
+// 따로만들어서 클릭 시 해당 총수량 소진으로 되게해줘").
+function peConsumeFullQty() {
+    const modal = document.getElementById('peStockDetailModal');
+    const qty = parseFloat(modal.dataset.qty);
+    if (!qty || qty <= 0) { peShowToast('이미 소진된 재고입니다'); return; }
+    if (!confirm(`남은 수량 ${qty.toLocaleString()} ${modal.dataset.unit || ''}을 전부 소진 처리할까요?`)) return;
+    const f = document.getElementById('peUsageForm');
+    f.style.display = 'flex';
+    document.getElementById('peUsageQty').value = qty;
+    peSubmitUsage();
+}
 async function peSubmitUsage() {
     const modal = document.getElementById('peStockDetailModal');
     const name = modal.dataset.name, unit = modal.dataset.unit;
