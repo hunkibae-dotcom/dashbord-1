@@ -16549,9 +16549,12 @@ function peOpenStockDetail(i) {
     document.getElementById('peStockDetailCode').textContent = r.code;
     const modal = document.getElementById('peStockDetailModal');
     modal.dataset.name = r.name; modal.dataset.unit = r.unit;
+    modal.dataset.row = r.row; // "추가" 버튼용(요청, 2026-12-01) — 이 재고 행(시트 실제 행 번호)에 수량을 더한다.
     modal.dataset.qty = peIsUsedUp(r.qty) ? '0' : String(peStkQtyNum(r.qty)); // "전수량 소진" 버튼용(요청, 2026-12-01)
     document.getElementById('peUsageForm').style.display = 'none';
+    document.getElementById('peAddForm').style.display = 'none';
     document.getElementById('peUsageQty').value = ''; document.getElementById('peUsageUse').value = '';
+    document.getElementById('peAddQty').value = '';
     document.getElementById('peStockDetailBody').innerHTML = [
         ['발주번호', r.ord || '—'], ['발주일자', r.date || '—'], ['사업장', r.site || '—'],
         ['수량', peIsUsedUp(r.qty) ? '소진' : peStkQtyNum(r.qty).toLocaleString() + ' ' + r.unit], ['비고', r.note || '—']
