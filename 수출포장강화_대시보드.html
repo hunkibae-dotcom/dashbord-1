@@ -3888,6 +3888,34 @@
             }
         }
 
+        // "상차준비" 3단 토글(요청, 2026-12-01: "상차준비 버튼도 추가해서 클릭 시 해당
+        // 세팅되어있는 품목 중 상차준비완료 되어있는것만볼수있게... 다시클릭하면 상차준비
+        // 미완료로... 다시클릭하면 해제") — 상차일(item.date)이 찍혀있는 품목 중에서,
+        // 비고란에 "상차 준비완료" 표시(_pkgNoteHasShipReady, 10-28에 만든 체크박스와
+        // 같은 문구)가 있는지로 완료/미완료를 가른다. 상차일 자체가 없는 품목은 두
+        // 상태 모두에서 제외한다(완료/미완료를 가릴 기준 자체가 없으니까).
+        let _pkgShipReadyFilter = ''; // '' | 'ready' | 'notReady'
+        function togglePkgShipReadyFilter() {
+            _pkgShipReadyFilter = _pkgShipReadyFilter === '' ? 'ready' : (_pkgShipReadyFilter === 'ready' ? 'notReady' : '');
+            _syncPkgShipReadyFilterUI();
+            applyFilters();
+        }
+        function _syncPkgShipReadyFilterUI() {
+            const btn = document.getElementById('pkgShipReadyFilterBtn');
+            const label = document.getElementById('pkgShipReadyFilterLabel');
+            if (!btn || !label) return;
+            if (_pkgShipReadyFilter === 'ready') {
+                label.textContent = '상차준비완료';
+                btn.style.background = '#0284C7'; btn.style.borderColor = '#0284C7'; btn.style.color = '#fff';
+            } else if (_pkgShipReadyFilter === 'notReady') {
+                label.textContent = '상차준비 미완료';
+                btn.style.background = '#F59E0B'; btn.style.borderColor = '#F59E0B'; btn.style.color = '#fff';
+            } else {
+                label.textContent = '상차준비';
+                btn.style.background = '#fff'; btn.style.borderColor = '#e2e8f0'; btn.style.color = '#475569';
+            }
+        }
+
         // 드롭다운 외부 클릭 시 닫기(= 취소, 구글시트와 동일 — draft는 그대로 버려짐)
         document.addEventListener('click', function() {
             const dd = document.getElementById('statusDropdown');
