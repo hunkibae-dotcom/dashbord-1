@@ -16147,10 +16147,17 @@ async function peLoadAll() {
             const iCode = peFi(h, '자재 코드'), iName = peFi(h, '자재명'), iSpec = peFi(h, '규격상세'),
                   iThick = peFi(h, '두께(T)'), iUnit = peFi(h, '단위'), iType = peFi(h, '유형'),
                   iSite = peFi(h, '사업장'), iColor = peFi(h, '색상'), iNote = peFi(h, '비고');
-            peMasterRows = mstTable.slice(1).filter(r => r[iCode]).map(r => ({
-                code: r[iCode] || '', color: r[iColor] || '', name: r[iName] || '', spec: r[iSpec] || '',
-                thick: r[iThick] || '', unit: r[iUnit] || '', type: r[iType] || '', site: r[iSite] || '', note: r[iNote] || ''
-            }));
+            peMasterRows = mstTable.slice(1).filter(r => r[iCode]).map(r => {
+                const row = {
+                    code: r[iCode] || '', color: r[iColor] || '', name: r[iName] || '', spec: r[iSpec] || '',
+                    thick: r[iThick] || '', unit: r[iUnit] || '', type: r[iType] || '', site: r[iSite] || '', note: r[iNote] || ''
+                };
+                // 두께(T) 칼럼이 비어있어도 자재명/규격상세 글자로 두께를 알아내 채운다
+                // (요청, 2026-12-03) — 필터·표시엔 이 값을 쓰고, 원본 thick은 수정창 등에서
+                // 그대로 쓸 수 있게 건드리지 않는다.
+                row.effThick = peEffectiveThick(row);
+                return row;
+            });
         } else peMasterRows = [];
 
         const useTable = json[PE_SHEET_USE] || [];
