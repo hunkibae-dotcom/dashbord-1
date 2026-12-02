@@ -17121,10 +17121,20 @@ function peGridFillRow(id, r) {
 //    입력해도 그 안에서 찾을 수 있다. 일자형/롤형은 숫자 하나(길이), 코너형/패드형은
 //    숫자 둘(가로×세로)을 "길이"로 보고, 나머지(대개 높이)를 자재명 칸에 입력해 찾는다. ──
 let peGridFilterType = '', peGridFilterLen = '', peGridFilterThick = '';
+// 규격상세에 숫자가 모자라면(가로×세로가 자재명에만 적혀있는 품목도 있음 — 요청,
+// 2026-12-03: "패드형의 길이기준은 가로/세로... 자재명이나 규격상세칼럼을 보면...")
+// 자재명 글자에서도 찾아본다. _peDimNumbers가 "NNt/NNT"(두께) 숫자는 먼저 제거하고
+// 남은 숫자만 순서대로 주므로, n[0]/n[1]이 항상 가로/세로(또는 길이) 값이 된다.
 function peGridLenKey(type, r) {
-    const n = peSpecNums(r.spec);
-    if (type === '일자형' || type === '롤형') return n.length >= 1 ? String(n[0]) : '';
-    if (type === '코너형' || type === '패드형') return n.length >= 2 ? (n[0] + '×' + n[1]) : '';
+    let n = _peDimNumbers(r.spec);
+    if (type === '일자형' || type === '롤형') {
+        if (!n.length) n = _peDimNumbers(r.name);
+        return n.length >= 1 ? String(n[0]) : '';
+    }
+    if (type === '코너형' || type === '패드형') {
+        if (n.length < 2) n = _peDimNumbers(r.name);
+        return n.length >= 2 ? (n[0] + '×' + n[1]) : '';
+    }
     return '';
 }
 function peRenderGridFilterOptions() {
@@ -17142,7 +17152,11 @@ function peRenderGridFilterOptions() {
     peMasterRows.filter(r => r.type === type).forEach(r => {
         const lk = peGridLenKey(type, r);
         if (lk) lens.add(lk);
-        if (r.thick) thicks.add(r.thick);
+        // 두께(T) 칼럼이 비어있어도 자재명/규격상세에서 찾아낸 두께를 쓴다(요청,
+        // 2026-12-03) — 안 그러면 두께를 고르는 순간 그 칸이 빈 품목들이 전부 검색에서
+        // 빠져버린다("선택을 하면 검색이 안되는" 버그의 원인).
+        const eff = r.effThick || peEffectiveThick(r);
+        if (eff) thicks.add(eff);
     });
     const lensArr = [...lens].sort((a, b) => parseFloat(a) - parseFloat(b));
     const thicksArr = [...thicks].sort();
