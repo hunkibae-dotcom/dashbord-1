@@ -17177,7 +17177,7 @@ function peGridFilteredMasterRows() {
     let base = peMasterRows;
     if (peGridFilterType) base = base.filter(r => r.type === peGridFilterType);
     if (peGridFilterLen) base = base.filter(r => peGridLenKey(peGridFilterType, r) === peGridFilterLen);
-    if (peGridFilterThick) base = base.filter(r => r.thick === peGridFilterThick);
+    if (peGridFilterThick) base = base.filter(r => (r.effThick || peEffectiveThick(r)) === peGridFilterThick);
     return base;
 }
 function peGridSearchInput(id) {
