@@ -16294,7 +16294,33 @@ const PE_LOWSTOCK_BASELINE = (function () {
     return list;
 })();
 function peSpecNums(spec) {
-    return (spec || '').toString().split(/[^0-9.]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
+    // 쉼표(천단위 구분)를 먼저 지운다 — 안 지우면 "1,000"이 "1"과 "000"(=0) 두 숫자로
+    // 쪼개져서 완전히 엉뚱한 값이 나온다(버그 수정, 2026-12-03: "1,000*90*15t" 같은
+    // 자재명/규격상세에서 길이 추출이 깨지던 원인).
+    return (spec || '').toString().replace(/,/g, '').split(/[^0-9.]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
+}
+// 자재명/규격상세 글자 안에서 숫자만 순서대로 뽑되, "NNt"/"NNT"(두께 표시, 요청
+// 2026-12-03: "15T라는부분 T가 두께이기때문에...")로 붙은 숫자는 길이/가로/세로가
+// 아니므로 먼저 지우고 나머지 숫자만 남긴다. 예) "보호대, PE폼 (15T) 2000 × 100"
+// → "15T" 제거 후 [2000, 100], "1,000*90*15t" → 쉼표+"15t" 제거 후 [1000, 90].
+function _peDimNumbers(text) {
+    const cleaned = (text || '').toString().replace(/,/g, '').replace(/\d+(?:\.\d+)?\s*[tT](?![a-zA-Z])/g, ' ');
+    return cleaned.split(/[^0-9.]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
+}
+// 두께(T) 칼럼이 비어있는 자재가 많아서(요청, 2026-12-03) 자재명/규격상세 글자에서
+// 직접 두께를 찾아내는 보강 로직. 우선순위: ①두께(T) 칼럼 값 ②자재명·규격상세 안의
+// "NNt"/"NNT"(숫자 바로 뒤에 T) ③그것도 없고 규격상세가 숫자 3개짜리("가로*세로*두께"
+// 형식, 예: "500*500*20")면 3번째 숫자를 두께로 본다.
+function peEffectiveThick(r) {
+    if (r.thick) return r.thick.toString().trim();
+    const fromText = (text) => {
+        const m = (text || '').toString().replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*[tT](?![a-zA-Z])/);
+        return m ? (m[1] + 'T') : '';
+    };
+    const found = fromText(r.name) || fromText(r.spec);
+    if (found) return found;
+    const specNums = (r.spec || '').toString().replace(/,/g, '').split(/[^0-9.]+/).map(s => parseFloat(s)).filter(n => !isNaN(n));
+    return specNums.length >= 3 ? (specNums[2] + 'T') : '';
 }
 function peNumsContain(nums, want) {
     if (nums.length < want.length) return false;
