@@ -18224,25 +18224,21 @@ async function peExportOrderXlsx(ordNo, meta, items) {
                     <button onclick="peOpenAddMasterModal()" class="pe-add-btn" style="width:auto;padding:8px 16px;"><i class="fa-solid fa-plus"></i> 새 품목 추가</button>
                 </div>
                 <div class="master-filter-row">
-                    <button class="master-filter-chip on" onclick="peMstTypePick('', this)">전체</button>
-                    <button class="master-filter-chip" onclick="peMstTypePick('일자형', this)">일자형</button>
-                    <button class="master-filter-chip" onclick="peMstTypePick('코너형', this)">코너형</button>
-                    <button class="master-filter-chip" onclick="peMstTypePick('패드형', this)">패드형</button>
-                    <button class="master-filter-chip" onclick="peMstTypePick('롤형', this)">롤형</button>
-                    <input type="text" class="master-search" id="peMstSearch" placeholder="코드·자재명 검색" oninput="peRenderMaster()">
+                    <input type="text" class="master-search" id="peMstSearch" placeholder="코드·자재명 검색" oninput="peMstOnSearchInput()">
                 </div>
                 <div style="font-size:11px;color:var(--pe-label);font-weight:700;margin-bottom:10px;" id="peMstCount"></div>
                 <div style="overflow-x:auto;">
                     <table style="width:100%;border-collapse:collapse;font-size:12px;">
                         <thead><tr style="text-align:left;">
-                            <th style="padding:8px;">코드</th><th style="padding:8px;">색상</th>
-                            <th style="padding:8px;">자재명</th><th style="padding:8px;">규격상세</th>
-                            <th style="padding:8px;">두께</th><th style="padding:8px;">단위</th>
-                            <th style="padding:8px;">유형</th><th style="padding:8px;">사업장</th>
+                            <th style="padding:8px;" id="peMstColTh-code">코드</th><th style="padding:8px;" id="peMstColTh-color">색상</th>
+                            <th style="padding:8px;" id="peMstColTh-name">자재명</th><th style="padding:8px;" id="peMstColTh-spec">규격상세</th>
+                            <th style="padding:8px;" id="peMstColTh-effThick">두께</th><th style="padding:8px;">단위</th>
+                            <th style="padding:8px;" id="peMstColTh-type">유형</th><th style="padding:8px;" id="peMstColTh-site">사업장</th>
                         </tr></thead>
                         <tbody id="peMstBody"></tbody>
                     </table>
                 </div>
+                <div id="peMstPager" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:12px;"></div>
             </div>
         </div>
 
