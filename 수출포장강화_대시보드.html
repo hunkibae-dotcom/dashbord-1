@@ -16927,25 +16927,84 @@ async function peSubmitUsage() {
 }
 
 // ── 품목마스터 (조회 전용) ──
-let peMstTypeFilter = '';
-function peMstTypePick(v, btn) { peMstTypeFilter = v; document.querySelectorAll('#peTab-master .master-filter-chip').forEach(b => b.classList.remove('on')); btn.classList.add('on'); peRenderMaster(); }
+// 유형 칩은 칼럼 헤더의 "유형" 필터로 대체돼서 없앴다(요청, 2026-12-03: "품목마스터
+// 제목 하단의 유형필터는 없애도 될거 같아").
+let peMstPage = 1;
+const PE_MST_PAGE_SIZE = 50; // 요청, 2026-12-03: "행자체는 50행정도로 나누고 페이지화"
+let _peMstPreColFilterList = []; // 검색까지만 적용한 목록(칼럼 필터 체크리스트 후보용)
 function peRenderMaster() {
     const q = (document.getElementById('peMstSearch').value || '').trim().toLowerCase();
     let rows = peMasterRows;
-    if (peMstTypeFilter) rows = rows.filter(r => r.type === peMstTypeFilter);
     if (q) rows = rows.filter(r => (r.code + ' ' + r.name).toLowerCase().includes(q));
+    _peMstPreColFilterList = rows;
+    rows = _pkgModalApplyColFilters(rows, 'peMaster');
+    rows = _peMstSortRows(rows);
+
     document.getElementById('peMstCount').textContent = rows.length + '개 품목';
-    document.getElementById('peMstBody').innerHTML = rows.length ? rows.map(r => `
+
+    const totalPages = Math.max(1, Math.ceil(rows.length / PE_MST_PAGE_SIZE));
+    if (peMstPage > totalPages) peMstPage = totalPages;
+    if (peMstPage < 1) peMstPage = 1;
+    const start = (peMstPage - 1) * PE_MST_PAGE_SIZE;
+    const pageRows = rows.slice(start, start + PE_MST_PAGE_SIZE);
+
+    document.getElementById('peMstBody').innerHTML = pageRows.length ? pageRows.map(r => `
       <tr>
         <td style="padding:8px;" class="pe-mono">${r.code}</td>
         <td style="padding:8px;">${r.color || '-'}</td>
         <td style="padding:8px;">${r.name}</td>
         <td style="padding:8px;">${r.spec}</td>
-        <td style="padding:8px;" class="pe-mono">${r.thick}</td>
+        <td style="padding:8px;" class="pe-mono">${r.effThick || r.thick || '-'}</td>
         <td style="padding:8px;">${r.unit}</td>
         <td style="padding:8px;"><span class="pe-tag" style="background:${peTypeColor(r.type)}1a;color:${peTypeColor(r.type)};">${r.type}</span></td>
         <td style="padding:8px;">${r.site}</td>
       </tr>`).join('') : '<tr><td colspan="8" style="padding:20px;text-align:center;color:var(--pe-label);">품목마스터 데이터가 없습니다</td></tr>';
+
+    _peRenderMstColButtons();
+    _peRenderMstPager(rows.length, totalPages);
+}
+// 검색창은 글자를 칠 때마다 다시 그리지만, 그때마다 1페이지로 돌아간다(필터링 결과
+// 자체가 바뀌니까) — 페이지 버튼 클릭(peMstGoPage)과는 분리해서 페이지 유지/이동을
+// 각자 책임지게 한다.
+function peMstOnSearchInput() { peMstPage = 1; peRenderMaster(); }
+function _peMstSortRows(rows) {
+    const st = PKG_MODAL_SORT_STATE.peMaster;
+    if (!st.key) return rows;
+    const key = st.key, asc = st.asc;
+    return rows.slice().sort((a, b) => {
+        const cmp = (a[key] || '').toString().localeCompare((b[key] || '').toString(), 'ko', { numeric: true });
+        return asc ? cmp : -cmp;
+    });
+}
+function _peRenderMstColButtons() {
+    PKG_MODAL_FIELD_DEFS.peMaster.forEach(([k, label]) => {
+        const th = document.getElementById('peMstColTh-' + k);
+        if (th) th.innerHTML = _pkgColFilterBtnHtml('peMaster', k, label);
+    });
+}
+// 페이지네이션(요청, 2026-12-03: "처음,이전, 1,2,3,4'‘','다음, 끝 이런식으로") —
+// 현재 페이지를 가운데 둔 숫자 버튼 최대 5개 + 처음/이전/다음/끝.
+function _peMstPagerButtons(totalPages, cur) {
+    const btns = [
+        { label: '처음', page: 1, disabled: cur === 1 },
+        { label: '이전', page: Math.max(1, cur - 1), disabled: cur === 1 }
+    ];
+    let from = Math.max(1, cur - 2), to = Math.min(totalPages, cur + 2);
+    if (to - from < 4) { if (from === 1) to = Math.min(totalPages, from + 4); else if (to === totalPages) from = Math.max(1, to - 4); }
+    for (let p = from; p <= to; p++) btns.push({ label: String(p), page: p, active: p === cur });
+    btns.push({ label: '다음', page: Math.min(totalPages, cur + 1), disabled: cur === totalPages });
+    btns.push({ label: '끝', page: totalPages, disabled: cur === totalPages });
+    return btns;
+}
+function _peRenderMstPager(totalRows, totalPages) {
+    const el = document.getElementById('peMstPager');
+    if (!el) return;
+    if (!totalRows) { el.innerHTML = ''; return; }
+    const btns = _peMstPagerButtons(totalPages, peMstPage);
+    el.innerHTML = `<span style="font-size:11px;color:var(--pe-label);font-weight:600;margin-right:4px;">${peMstPage} / ${totalPages} 페이지</span>` +
+        btns.map(b => `<button ${b.disabled ? 'disabled' : ''} onclick="peMstGoPage(${b.page})" style="min-width:26px;padding:4px 8px;border-radius:6px;border:1px solid ${b.active ? 'var(--pe-brand)' : 'var(--pe-border)'};background:${b.active ? 'var(--pe-brand)' : 'var(--pe-panel,#fff)'};color:${b.active ? '#fff' : 'var(--pe-ink)'};font-size:11.5px;font-weight:700;cursor:${b.disabled ? 'default' : 'pointer'};opacity:${b.disabled ? '.4' : '1'};">${b.label}</button>`).join('');
+}
+function peMstGoPage(p) { peMstPage = p; peRenderMaster(); }
 }
 function peOpenAddMasterModal() {
     ['peAmName', 'peAmCode', 'peAmColor', 'peAmThick', 'peAmSpec', 'peAmPack', 'peAmNote'].forEach(id => document.getElementById(id).value = '');
