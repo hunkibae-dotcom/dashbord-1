@@ -3830,6 +3830,7 @@ function renderTable(data) {
       <td class="py-2.5 text-center${isArchive ? '' : ' tbl-qedit-td'}"${isArchive ? '' : ` title="클릭하여 블로킹 바로 수정" onclick="event.stopPropagation();_tblOpenQuickEditBlocking('${miKey.replace(/'/g, "\\'")}', this, event)"`}>${isArchive ? '<span class="text-slate-300 text-[12px]">—</span>' : `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${QC_BLOCKING_CLS[d.블로킹] || QC_BLOCKING_CLS['미등록']}">${_qcBlockingLabel(d.블로킹)}</span>`}</td>
     </tr>`;
   }).join('');
+  _updateTblMultiBtn(); // 필터/정렬이 바뀌어 displayedRows가 달라져도 "전체선택" 버튼 라벨이 항상 맞게
 }
 
 // ── 제품검색 표: 검사상태/블로킹 칼럼 "바로 수정" 미니 드롭다운 ────────────
