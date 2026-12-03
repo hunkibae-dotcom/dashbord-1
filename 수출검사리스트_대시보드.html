@@ -13553,14 +13553,17 @@ function _qcRoundDetailBtnHtml(d) {
   return `<button type="button" onclick="openRoundMergeDetail('${key}',event)" title="포함된 차수 상세보기/복사" style="flex-shrink:0;width:18px;height:18px;border:none;border-radius:5px;background:#EEF2FF;color:#6366F1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-solid fa-layer-group" style="font-size:9px;"></i></button>`;
 }
 // 서버(Apps Script)의 _parseMergeNote()와 동일한 규칙으로 파싱한다 —
-// 형식: "포함된 차수:\n건명 | N개 | yyyy-MM-dd"
+// 형식: "포함된 차수:\n건명 | N개 | 납기일 | 포장일"(포장일 칸은 2026-12-03에 추가돼서
+// 없는 줄도 있을 수 있다 — parts.length===3도 그대로 호환 처리). 버그 수정(2026-12-03:
+// "차수가 날라간거같은데" — 서버가 4칸짜리로 쓰기 시작했는데 여기(클라이언트)는 아직
+// 3칸짜리만 인정해서 전부 "메모 없음"으로 보였다).
 function _parseMergeNoteClient(noteText) {
   if (!noteText || !noteText.startsWith('포함된 차수:')) return null;
   const lines = noteText.split('\n').slice(1);
   const items = [];
   lines.forEach(line => {
     const parts = line.split(' | ');
-    if (parts.length === 3) {
+    if (parts.length === 3 || parts.length === 4) {
       const qty = parseFloat(parts[1].replace('개', '')) || 0;
       const dateStr = parts[2].trim();
       items.push({ orderName: parts[0].trim(), qty: qty, deliveryDate: (dateStr && dateStr !== '미정') ? dateStr : '' });
