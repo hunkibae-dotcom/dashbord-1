@@ -5482,8 +5482,14 @@ function _rpSyncMetaToServer(key, onDone) {
   if (!sel || !sel.item || !sel.item.공장) { if (onDone) onDone(false); return; }
   const url = _gasUrlForFactory(sel.item.공장);
   if (!url) { if (onDone) onDone(false); return; }
-  clearTimeout(_rpMetaSyncTimers[key]);
-  _rpMetaSyncTimers[key] = setTimeout(async () => {
+  // 예전엔 여기서 400ms를 기다렸다가 실제 요청을 보냈는데, 이 함수를 부르는 곳(체크/
+  // 철물/작성완료/제외)은 전부 "한 번 누르는" 드문 동작이라 디바운스로 아낄 요청이
+  // 애초에 없었다 — 오히려 누르자마자 화면을 끄거나 앱을 백그라운드로 보내면 이
+  // 타이머가 시작도 못 해보고 사라져서, 서버엔 영영 반영이 안 됐는데 이 기기 화면(로컬
+  // localStorage)엔 이미 반영된 것처럼 보이는 문제가 있었다(요청, 2026-12-03: "웹에서
+  // 분명 작성완료 했는데 시간 지나 앱에서 보면 미작성인 품목이 몇 개 있다"). 디바운스
+  // 없이 바로 보낸다.
+  (async () => {
     const params = Object.assign({
       action: 'saveReportMeta', key: key,
       checked: _reportChecked.has(key) ? '1' : '0',
@@ -5517,7 +5523,7 @@ function _rpSyncMetaToServer(key, onDone) {
       _rpShowErrorBanner('"' + (sel.item.건명 || '품목') + '" 저장에 실패했습니다 — 네트워크를 확인해주세요.', '재시도', () => _rpSyncMetaToServer(key, onDone));
     }
     if (onDone) onDone(ok);
-  }, 400);
+  })();
 }
 
 // 헤더 전체선택으로 수백~수천 건을 한꺼번에 켜면, 그 각각을 위 _rpSyncMetaToServer로
