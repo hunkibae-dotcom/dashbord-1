@@ -5841,6 +5841,18 @@
             const peSel = row.querySelector('.pkg-mr-petype');
             if (found.peType && !peSel.value) peSel.value = found.peType;
         }
+        // 제품종류를 고르면, 기존 단일 품목수정창과 같은 자동 산정 규칙(_pkgAutoPeTypeFor)
+        // 으로 PE폼유형을 추천해 채운다 — 이미 사람이 직접 고른 값이 있으면 덮어쓰지 않는다.
+        function _pkgMrOnPtypeChange(id) {
+            const row = document.querySelector('.pkg-mr-row[data-id="' + id + '"]');
+            if (!row) return;
+            const ptype = row.querySelector('.pkg-mr-ptype').value;
+            const peSel = row.querySelector('.pkg-mr-petype');
+            if (!peSel.value) {
+                const auto = _pkgAutoPeTypeFor(ptype, document.getElementById('pkgMrBuild').value);
+                if (auto) peSel.value = auto;
+            }
+        }
         // 엑셀/시트에서 여러 줄을 한 번에 복사해서 붙여넣으면(요청, 2026-12-04: "품질검사
         // 처럼 여러 행을 복사해서 붙히면 똑같이 여러행이 입력되고") 한 줄씩 입력하지
         // 않고 바로 여러 품목 줄로 펼쳐준다 — 품질검사의 qcMrHandlePaste와 같은 방식.
