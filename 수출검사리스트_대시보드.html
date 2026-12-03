@@ -926,16 +926,19 @@ try {
             </span>
           </h2>
           <div class="flex gap-2 flex-wrap items-center">
-            <button onclick="setView('all')" id="tabAll" class="tab-btn active">전체</button>
-            <button onclick="setView('cj1')" id="tabCj1" class="tab-btn">충주1공장</button>
-            <button onclick="setView('cj2')" id="tabCj2" class="tab-btn">충주2공장</button>
+            <button onclick="_qsToggleFactoryMenu(this, event)" id="qsFactoryBtn" class="tab-btn" style="display:inline-flex;align-items:center;gap:5px;">
+              <span id="qsFactoryBtnLabel">사업장: 전체</span><i class="fa-solid fa-caret-down" style="font-size:9px;"></i>
+            </button>
+            <button onclick="_qsToggleSourceMenu(this, event)" id="qsSourceBtn" class="tab-btn" style="display:inline-flex;align-items:center;gap:5px;">
+              <span id="qsSourceBtnLabel">시트: 전체</span><i class="fa-solid fa-caret-down" style="font-size:9px;"></i>
+            </button>
             <span class="w-px h-5 bg-slate-200 mx-0.5"></span>
-            <button onclick="setSourceTab('all')" id="srcTabAll" class="tab-btn active">전체 이력</button>
-            <button onclick="setSourceTab('active')" id="srcTabActive" class="tab-btn">진행중 리스트</button>
-            <button onclick="setSourceTab('archive')" id="srcTabArchive" class="tab-btn">출고완료 리스트</button>
+            <button onclick="_qsBulkDeleteFromSearch()" class="tab-btn" style="color:#dc2626;"><i class="fa-solid fa-trash"></i> 삭제</button>
+            <button id="qsAddToggleBtn" onclick="_qsToggleAddMode()" class="tab-btn"><i class="fa-solid fa-plus"></i> 추가</button>
           </div>
         </div>
 
+        <div id="qsBrowseArea">
         <!-- 검색 4칸 -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
           <div>
