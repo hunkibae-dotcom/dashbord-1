@@ -5702,6 +5702,7 @@ function _rpGroupByCodeColor(rows) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(d);
   });
+  _rpGroupKeyMap = {};
   const out = [];
   groups.forEach(list => {
     if (list.length === 1) { out.push(list[0]); return; }
@@ -5710,6 +5711,9 @@ function _rpGroupByCodeColor(rows) {
       const dt = parseKDate(list[i].납기일);
       if (dt && (!repDate || dt < repDate)) { rep = list[i]; repDate = dt; }
     }
+    // 화면엔 안 보이는 나머지 차수들의 키를 대표 키에 묶어 기억해둔다(작성완료 일괄
+    // 처리용 — 아래 _rpGroupKeyMap 선언 주석 참고).
+    _rpGroupKeyMap[_miKey(rep)] = list.filter(x => x !== rep).map(x => _miKey(x));
     out.push(Object.assign({}, rep, {
       _rpGroupSize: list.length,
       _rpGroupLabel: (rep.건명 || '') + '외 ' + (list.length - 1) + '차수',
