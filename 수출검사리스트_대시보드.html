@@ -6567,11 +6567,15 @@ function rpPhotoEditConfirm() {
   if (!_reportSelected[key]) return;
   if (side === 'product') _reportSelected[key].productPhoto = rec;
   else _reportSelected[key].packagePhoto = rec;
-  _rpSaveToStorage(true);
+  // 사진처럼 무거운 저장은 기존엔 300ms 디바운스를 거쳤는데, 자르기를 확정하자마자
+  // 앱을 배경으로 보내거나 화면을 벗어나면 이 기기 localStorage 저장조차 못 끝내고
+  // 날아가버릴 수 있었다(요청, 2026-12-03: "앱에서 사진을 업데이트했는데 나중에보면
+  // 사진이 초기화되어있다"). 디바운스 없이 바로 이 기기에 저장한다.
+  _rpSaveToStorage(true, true);
   // 품목 수정창(저장 버튼 있음)에서 올린 사진이면 저장을 눌러야 서버에 반영되도록
   // 큐에만 쌓아둔다 — 보고서 탭(저장 버튼 없는 실시간 화면)에서 올린 거면 예전처럼 즉시.
   if (_miCurrent && _miKey(_miCurrent) === key) _miPendingPhotoActions[side] = { action: 'upload', dataUrl: rec.dataUrl };
-  else _rpUploadPhotoToServer(key, side, rec.dataUrl);
+  else _rpUploadPhotoToServerTracked(key, side, rec.dataUrl);
   closeRpPhotoEdit();
   _rpRefreshRow(key);
 }
