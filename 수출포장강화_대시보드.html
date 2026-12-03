@@ -5370,8 +5370,8 @@
                     <td style="padding:10px 8px;text-align:center;color:#dc2626;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${item.strengthenedQty.toLocaleString()}</td>
                     <td style="padding:10px 8px;text-align:center;color:#0284c7;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${item.shippedQty.toLocaleString()}</td>
                     <td style="padding:10px 8px;text-align:center;color:#94a3b8;font-size:12.5px;font-variant-numeric:tabular-nums;">${_cbm}</td>
-                    <td style="padding:10px 8px;text-align:center;">${_palletCellHtml}</td>
-                    <td style="padding:10px 16px;text-align:center;"><span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle};white-space:nowrap;">${item.statusLabel || item.status}</span></td>`;
+                    <td style="padding:10px 8px;text-align:center;"${_isShipped ? '' : ` class="pkg-qedit-td" title="클릭하여 적재번호 바로 수정" onclick="event.stopPropagation();_pkgOpenQuickEditPallet('${_pkgKey}', this, event)"`}>${_palletCellHtml}</td>
+                    <td style="padding:10px 16px;text-align:center;" class="pkg-qedit-td" title="클릭하여 상태 바로 수정" onclick="event.stopPropagation();_pkgOpenQuickEditStatus('${_pkgKey}', this, event)"><span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle};white-space:nowrap;">${item.statusLabel || item.status}</span></td>`;
                 tbody.appendChild(tr);
 
                 // 모바일 카드(앱에서 쓰는 화면) — 안의 복사 버튼들은 event.stopPropagation()으로
