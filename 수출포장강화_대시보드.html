@@ -5735,18 +5735,17 @@
             _activeSourceFilter = snap.activeSourceFilter;
             cardRoundFilter = snap.cardRoundFilter;
             _pkgCurrentPage = snap.pkgCurrentPage;
-            _pkgMultiSelectMode = snap.pkgMultiSelectMode;
-            _pkgSelectedKeys = snap.pkgSelectedKeys;
             _pkgUpdateSourceDropdownLabel();
             _syncStatusFilterUI();
             _syncPtypeFilterUI();
             _syncPcatFilterUI();
             if (typeof _syncPkgShipReadyFilterUI === 'function') _syncPkgShipReadyFilterUI();
-            const msBtn = document.getElementById('pkgMultiSelectBtn');
-            if (msBtn) msBtn.innerHTML = _pkgMultiSelectMode ? '<i class="fa-solid fa-xmark"></i> 선택취소' : '<i class="fa-solid fa-list-check"></i> 선택';
-            const hcell = document.getElementById('pkgCheckboxHeaderCell');
-            if (hcell) hcell.style.display = _pkgMultiSelectMode ? '' : 'none';
+            // applyFilters()는 필터가 바뀔 때마다 안전장치로 _pkgSelectedKeys를 비우므로
+            // (위 applyFilters 주석 참고), 선택 복원은 반드시 그 호출 "뒤"에 한다 —
+            // 먼저 복원해두면 applyFilters가 바로 지워버린다.
             applyFilters();
+            _pkgSelectedKeys = snap.pkgSelectedKeys;
+            renderTable();
         }
         function _pkgToggleAddMode() {
             const btn = document.getElementById('pkgAddToggleBtn');
