@@ -5563,6 +5563,11 @@ let _rpStatusFilter = '검사'; // null(전체) 또는 실제 검사상태 값 �
 let _rpWrittenFilter = null; // null(전체) | 'yes'(작성완료) | 'no'(미작성)
 let _rpOpenFilterDD = null; // 'packer' | 'status' | 'written' | null
 const RP_FILTER_DD_IDS = { packer: 'rpPackerFilterDD', status: 'rpStatusFilterDD', written: 'rpWrittenFilterDD' };
+// 대표 키 -> 같이 "...외N차수"로 묶여 화면엔 안 보이는 나머지 차수 키 배열. _rpGroupByCodeColor가
+// 매 렌더마다 다시 채운다 — 작성완료를 대표 1건에만 누르면 나머지 차수는 영영 "미작성"으로
+// 남는 문제(요청, 2026-12-03: "묶여있는 차수들은 한차수를 제외하고 작성완료가 안되는데")를
+// 고치기 위해 toggleReportWritten/toggleRpHeaderBulk가 참고한다.
+let _rpGroupKeyMap = {};
 
 // 검사완료 누적 이력까지 합치면 기본 필터만으로도 수천 행이라, 가상 스크롤 대신 더
 // 단순하고 확실한 페이지네이션으로 나눈다 — 한 번에 화면(DOM)에 50행만 존재하므로
