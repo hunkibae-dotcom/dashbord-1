@@ -3782,10 +3782,10 @@ function renderTable(data) {
       <td class="py-2.5 pr-3 text-slate-500 font-mono text-[13px] whitespace-nowrap">${_qcShortYearDate(d.납기일) || '—'}</td>
       <td class="py-2.5 pr-3 text-slate-500 font-mono text-[13px] whitespace-nowrap">${_qcShortYearDate(d.포장일) || '—'}</td>
       <td class="py-2.5 pr-3 text-slate-500 font-mono text-[13px] whitespace-nowrap">${_qcShortYearDate(d.검사일) || '—'}</td>
-      <td class="py-2.5 pr-3 text-center tbl-qedit-td" title="클릭하여 검사상태 바로 수정" onclick="event.stopPropagation();_tblOpenQuickEditInspect('${attrKey.replace(/"/g, '&quot;')}', this, event)">
+      <td class="py-2.5 pr-3 text-center tbl-qedit-td" title="클릭하여 검사상태 바로 수정" onclick="event.stopPropagation();_tblOpenQuickEditInspect('${miKey.replace(/'/g, "\\'")}', this, event)">
         <span class="pill ${d.검사==='검사'?'pill-done':d.검사==='양지'?'pill-yangji':d.검사==='재투입'?'pill-reinspect':d.검사==='미투입'?'pill-preinput':d.검사==='취소'?'pill-cancel':'pill-undone'}"${_qcProgressHoverAttrs(d)}><i class="fa-solid ${d.검사==='검사'?'fa-check':d.검사==='양지'?'fa-rotate-left':d.검사==='재투입'?'fa-arrow-rotate-right':d.검사==='미투입'?'fa-minus':d.검사==='취소'?'fa-ban':'fa-xmark'}"></i> ${d.검사}</span>
       </td>
-      <td class="py-2.5 text-center${isArchive ? '' : ' tbl-qedit-td'}"${isArchive ? '' : ` title="클릭하여 블로킹 바로 수정" onclick="event.stopPropagation();_tblOpenQuickEditBlocking('${attrKey.replace(/"/g, '&quot;')}', this, event)"`}>${isArchive ? '<span class="text-slate-300 text-[12px]">—</span>' : `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${QC_BLOCKING_CLS[d.블로킹] || QC_BLOCKING_CLS['미등록']}">${_qcBlockingLabel(d.블로킹)}</span>`}</td>
+      <td class="py-2.5 text-center${isArchive ? '' : ' tbl-qedit-td'}"${isArchive ? '' : ` title="클릭하여 블로킹 바로 수정" onclick="event.stopPropagation();_tblOpenQuickEditBlocking('${miKey.replace(/'/g, "\\'")}', this, event)"`}>${isArchive ? '<span class="text-slate-300 text-[12px]">—</span>' : `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${QC_BLOCKING_CLS[d.블로킹] || QC_BLOCKING_CLS['미등록']}">${_qcBlockingLabel(d.블로킹)}</span>`}</td>
     </tr>`;
   }).join('');
 }
