@@ -11528,7 +11528,7 @@ async function _miSaveWithMigration() {
   const key = _miKey(item);
   Object.keys(pendingPhotos).forEach(side => {
     const act = pendingPhotos[side];
-    if (act.action === 'upload') _rpUploadPhotoToServer(key, side, act.dataUrl);
+    if (act.action === 'upload') _rpUploadPhotoToServerTracked(key, side, act.dataUrl);
     else if (act.action === 'clear') _rpClearPhotoOnServer(key, side);
   });
   _miSyncDefectPhotos(item);
@@ -11601,7 +11601,7 @@ function saveMItemDetail() {
     const key = _miKey(item);
     Object.keys(pendingPhotos).forEach(side => {
       const act = pendingPhotos[side];
-      if (act.action === 'upload') _rpUploadPhotoToServer(key, side, act.dataUrl);
+      if (act.action === 'upload') _rpUploadPhotoToServerTracked(key, side, act.dataUrl);
       else if (act.action === 'clear') _rpClearPhotoOnServer(key, side);
     });
     _miSyncDefectPhotos(item);
