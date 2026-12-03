@@ -6509,6 +6509,21 @@ function toggleReportWritten(key, checked, el) {
   // 초기화해버리는 걸 막는다.
   _reportSelected[key]._updatedAt = Date.now();
   _rpDirtyMetaKeys.add(key);
+  // 묶음("...외N차수"로 접혀 화면엔 대표 1건만 보이는) 행이면, 대표만 작성완료 처리하고
+  // 끝내면 나머지 차수는 영영 "미작성"으로 남아 PPTX 일괄생성 후에도 다 끝난 것처럼
+  // 안 보이는 문제가 있었다(요청, 2026-12-03: "묶여있는 차수들은 한차수를 제외하고
+  // 작성완료가 안되는데"). 작성완료(checked=true)로 바꿀 때만 같이 묶어서 처리하고,
+  // 취소(undoReportWritten)는 실수로 다른 차수까지 되돌리지 않도록 누른 행 하나만 그대로 둔다.
+  const siblingKeys = checked ? (_rpGroupKeyMap[key] || []) : [];
+  siblingKeys.forEach(sk => {
+    _rpEnsureRecord(sk);
+    if (!_reportSelected[sk]) return;
+    _reportSelected[sk].written = true;
+    _reportSelected[sk].writtenAt = _rpTodayDisplayStr();
+    _reportSelected[sk]._updatedAt = Date.now();
+    _reportChecked.add(sk);
+    _rpDirtyMetaKeys.add(sk);
+  });
   // 위 toggleReportHardware와 같은 이유로 디바운스 없이 즉시 저장
   _rpSaveToStorage(false, true);
   // 작성완료를 누르는 순간엔 지금까지 서버로는 조용히 저장만 되고 화면엔 아무 표시가
@@ -6516,10 +6531,11 @@ function toggleReportWritten(key, checked, el) {
   // 잠깐 띄운다 — 서버 응답이 오면(성공/실패 모두) 사라진다.
   if (checked && el) _rpShowSavingBubble(el);
   _rpSyncMetaToServer(key, checked && el ? (ok) => _rpHideSavingBubble(ok) : undefined);
+  siblingKeys.forEach(sk => _rpSyncMetaToServer(sk));
   // 작성완료 필터가 걸려있으면 이 행 자체가 목록에서 빠지거나 들어와야 하고, 방금 선택도
   // 같이 새로 켜졌으면 상단 선택 개수·순서 배지도 갱신해야 하니 그때만 전체를 다시
   // 그린다 — 그 외엔(이미 선택돼 있었거나, 체크를 해제하는 경우) 이 행 하나만 바꾼다.
-  if (_rpWrittenFilter || _reportChecked.has(key) !== wasChecked) renderReportList();
+  if (_rpWrittenFilter || _reportChecked.has(key) !== wasChecked || siblingKeys.length) renderReportList();
   else _rpRefreshRow(key);
 }
 
