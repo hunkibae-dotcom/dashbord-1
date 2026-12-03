@@ -3530,17 +3530,19 @@
         let cardRoundFilter = null;
         let _filterDebounceTimer = null;
 
+        // 예전엔 "전체/입고현황/실재고/적재/출고" 버튼 5개를 각자 active 토글했는데,
+        // 제품검색 툴바 정리(요청, 2026-12-04)로 "시트" 드롭다운 버튼 하나로 합쳤다 —
+        // 버튼 자체가 없어졌으니 라벨 텍스트만 갱신한다.
         function setSourceFilter(src) {
             _activeSourceFilter = src;
-            ['srcAll','srcActive','srcStock','srcPallet','srcShipped'].forEach(id => {
-                const btn = document.getElementById(id);
-                if (btn) btn.classList.remove('active');
-            });
-            const map = {all:'srcAll',active:'srcActive',stock:'srcStock',pallet:'srcPallet',shipped:'srcShipped'};
-            const target = document.getElementById(map[src]);
-            if (target) target.classList.add('active');
+            _pkgUpdateSourceDropdownLabel();
             _renderStatusDropdownOptions();
             applyFilters();
+        }
+        function _pkgUpdateSourceDropdownLabel() {
+            const map = { all: '전체', active: '입고현황', stock: '실재고', pallet: '적재', shipped: '출고' };
+            const el = document.getElementById('pkgSourceBtnLabel');
+            if (el) el.textContent = '시트: ' + (map[_activeSourceFilter] || '입고현황');
         }
 
         function applyFiltersDebounced() {
