@@ -6257,6 +6257,12 @@ function qcOpenImageLightbox(src) {
 function qcCloseImgLightbox() {
   document.getElementById('qcImgLightbox').style.display = 'none';
 }
+// 사진이 서버(Drive)로 올라가는 중인 칸은 이 Set에 "키|side"로 표시해둔다 — 업로드
+// 도중 아무 표시가 없어서, 그 사이 다른 작업을 하다가 화면이 꺼지거나 앱이 백그라운드로
+// 가면 업로드가 끊겨도 눈치채지 못하는 문제가 있었다(요청, 2026-12-03: "업로드중 표시를
+// 명확하게라도 해야해"). _rpPhotoBox가 매번 이 Set을 보고 그려서, 어떤 경로로 다시
+// 그려지든(행 새로고침/수정창 등) 항상 최신 업로드 상태를 보여준다.
+let _rpPhotoUploadingKeys = new Set();
 function _rpPhotoBox(safeKey, side, sel, size) {
   size = size || 48;
   const eff = _rpEffectivePhoto(sel, side);
@@ -6266,9 +6272,15 @@ function _rpPhotoBox(safeKey, side, sel, size) {
   // PC 웹은 촬영이 안 되니 카메라 아이콘 대신 업로드 아이콘 + "사진 업로드" 문구로.
   const emptyIcon = isMobile() ? 'fa-camera' : 'fa-upload';
   const emptyTitle = isMobile() ? '' : ' title="클릭하여 사진 업로드"';
+  const uploading = _rpPhotoUploadingKeys.has(safeKey + '|' + side);
+  const spinnerSize = size >= 80 ? 16 : 11;
   return `
-    <div onclick="_rpPhotoBoxClick('${safeKey}','${side}')"${eff ? '' : emptyTitle} style="width:${size}px;height:${size}px;border-radius:${size >= 80 ? 12 : 8}px;border:1.5px dashed var(--border);background:${eff ? 'none' : 'var(--icon-bg)'};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;margin:0 auto;">
+    <div onclick="_rpPhotoBoxClick('${safeKey}','${side}')"${eff ? '' : emptyTitle} style="position:relative;width:${size}px;height:${size}px;border-radius:${size >= 80 ? 12 : 8}px;border:1.5px dashed var(--border);background:${eff ? 'none' : 'var(--icon-bg)'};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;margin:0 auto;">
       ${eff ? `<img src="${eff.src}"${onerrAttr} style="width:100%;height:100%;object-fit:cover;">` : `<i class="fa-solid ${emptyIcon}" style="color:var(--label);font-size:${size >= 80 ? 22 : 14}px;"></i>`}
+      ${uploading ? `<div style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#fff;">
+        <i class="fa-solid fa-spinner fa-spin" style="font-size:${spinnerSize}px;"></i>
+        ${size >= 80 ? '<span style="font-size:9px;font-weight:700;">업로드중</span>' : ''}
+      </div>` : ''}
     </div>
   `;
 }
