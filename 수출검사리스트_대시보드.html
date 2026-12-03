@@ -3441,25 +3441,37 @@ function resetFilters() {
   applyFilters();
 }
 
+// 예전엔 "전체/충주1공장/충주2공장" 버튼 3개를 각자 active 토글했는데, 제품검색 툴바
+// 정리(요청, 2026-12-04)로 "사업장" 드롭다운 버튼 하나로 합쳤다 — 이제 버튼 자체가
+// 없으므로 라벨 텍스트만 갱신한다.
 function setFactoryTab(tab) {
   factoryTab = tab;
-  ['all','cj1','cj2'].forEach(t => {
-    document.getElementById('tab' + (t === 'all' ? 'All' : t.charAt(0).toUpperCase() + t.slice(1))).classList.toggle('active', t === tab);
-  });
+  _qsUpdateFactoryDropdownLabel();
   applyFilters();
+}
+function _qsUpdateFactoryDropdownLabel() {
+  const map = { all: '전체', cj1: '1공장', cj2: '2공장' };
+  const el = document.getElementById('qsFactoryBtnLabel');
+  if (el) el.textContent = '사업장: ' + (map[factoryTab] || '전체');
 }
 
 // 제품검색 테이블 전용 — 진행중(active)/출고완료(archive) 중 하나만 보거나 둘 다 본다.
 // 공장 탭(전체/충주1/충주2)과는 독립적으로 같이 적용된다(applyFilters 참고).
+// "전체이력/진행중리스트/출고완료리스트" 버튼 3개도 "시트" 드롭다운 하나로 합쳤다
+// (요청, 2026-12-04) — 라벨만 전체/검사항목/출고항목으로 바뀌고 내부 값(all/active/
+// archive)은 그대로.
 function setSourceTab(tab) {
   sourceTab = tab;
-  ['all','active','archive'].forEach(t => {
-    document.getElementById('srcTab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
-  });
+  _qsUpdateSourceDropdownLabel();
   // 시트(진행중 리스트/출고완료 리스트)를 바꾸면 "진행" 칼럼 드롭다운도 그 시트에 있을 수
   // 있는 값만 남긴다(요청, 2026-10-21).
   _qcSyncInspectDropdownVisibility();
   applyFilters();
+}
+function _qsUpdateSourceDropdownLabel() {
+  const map = { all: '전체', active: '검사항목', archive: '출고항목' };
+  const el = document.getElementById('qsSourceBtnLabel');
+  if (el) el.textContent = '시트: ' + (map[sourceTab] || '전체');
 }
 
 // 사이드바 공장 클릭 시 메인화면 전체를 해당 공장 상세현황으로 전환
