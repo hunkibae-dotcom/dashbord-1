@@ -2225,6 +2225,31 @@ try {
   </div>
 </div>
 
+<!-- ===== 제품검색 표 "검사완료" 바로 처리 — 검사완료일 입력 미니창 ===== -->
+<!-- 전엔 브라우저 기본 confirm()으로 "검사완료 처리할까요?"만 물어봤는데, 그 창에서
+     날짜를 고를 수가 없어 항상 오늘 날짜로만 넘어갔다 — 그 창 대신 이 작은 입력창을
+     중앙에 띄워서 검사완료일을 직접 고르고, "반영"을 누르면 그 날짜로 바로 출고완료
+     리스트로 이동한다(요청, 2026-12-03: "이런 팝업창말고 가운데에 작은 창을 만들어서
+     검사완료 날짜입력 창을 따로만들면돼"). -->
+<div id="tblMigrateDateModal" style="display:none;position:fixed;inset:0;z-index:320;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)_tblCloseMigrateDateModal()">
+  <div style="background:var(--panel);border-radius:18px;width:100%;max-width:320px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 32px rgba(0,0,0,.25);">
+    <div>
+      <div style="font-size:11px;font-weight:600;color:var(--label);">검사완료 처리</div>
+      <div id="tblMigrateDateTitle" style="font-size:14.5px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;"></div>
+      <div style="font-size:11.5px;color:var(--text-sub);margin-top:4px;">검사완료일을 지정하면 출고완료 리스트로 바로 이동합니다.</div>
+    </div>
+    <div>
+      <label style="display:block;font-size:10.5px;font-weight:700;color:var(--label);margin-bottom:5px;">검사완료일</label>
+      <input type="date" id="tblMigrateDateInput" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font-size:13.5px;background:var(--input-bg);color:var(--text);outline:none;">
+    </div>
+    <div id="tblMigrateDateFeedback" style="font-size:11.5px;color:#dc2626;display:none;"></div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="_tblCloseMigrateDateModal()" style="flex:1;padding:9px 0;border-radius:10px;border:1px solid var(--border);background:var(--icon-bg);color:var(--text-sub);font-size:13px;font-weight:700;cursor:pointer;">취소</button>
+      <button id="tblMigrateDateConfirmBtn" onclick="_tblConfirmMigrateDate()" style="flex:1;padding:9px 0;border-radius:10px;border:none;background:#6D5CE8;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">반영</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== 바코드 스캐너 뷰 ===== -->
 <div id="viewScan" class="hidden fixed inset-0 z-[110] bg-black flex flex-col overflow-hidden">
   <div class="absolute top-0 left-0 right-0 z-10" style="background:linear-gradient(to bottom,rgba(0,0,0,.7) 0%,transparent 100%);">
