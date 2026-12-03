@@ -3957,25 +3957,13 @@
             return `<button onclick="pickSrSort('${k}')" style="${style}">${label} ${arrow}</button>`;
         }).join('');
     }
-    // 선택 — 체크박스를 켜서 품목을 여러 개 고를 수 있다(2026-10-14). 키는 제품코드+
-    // 건명+색상 조합이라, 정렬 순서가 바뀌어도(같은 품목이면) 선택 상태가 유지된다.
-    let _sfSelectMode = false;
+    // 선택 — 카드를 클릭하면 바로 선택 토글(엑셀 셀 선택처럼), 켜고 끄는 "모드" 자체가
+    // 없다(요청, 2026-12-04: "선택버튼을 그냥없애고 전체선택버튼을 따로만드는거지").
+    // 키는 제품코드+건명+색상 조합이라, 정렬 순서가 바뀌어도(같은 품목이면) 선택 상태가
+    // 유지된다.
     let _sfSelected = new Set();
     function _sfItemKey(d) {
         return (d.code || '') + '|' + (d.round || '') + '|' + (d.color || '');
-    }
-    function _sfToggleSelectMode() {
-        _sfSelectMode = !_sfSelectMode;
-        if (!_sfSelectMode) _sfSelected.clear();
-        const btn = document.getElementById('sfSelectBtn');
-        if (btn) {
-            btn.style.cssText = _sfSelectMode
-                ? 'width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:#00B0FF;color:#0B0F19;cursor:pointer;-webkit-appearance:none;'
-                : 'width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:var(--icon-bg);color:var(--text-sub);cursor:pointer;-webkit-appearance:none;';
-        }
-        const allBtn = document.getElementById('srSelectAllBtn');
-        if (allBtn) allBtn.style.display = _sfSelectMode ? 'flex' : 'none';
-        runSearch();
     }
     function _sfToggleItem(key) {
         if (_sfSelected.has(key)) _sfSelected.delete(key); else _sfSelected.add(key);
