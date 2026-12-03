@@ -4048,8 +4048,16 @@
     }
     let _sfBulkStatus = null;
     let _sfBulkStatusOpenGroup = null;
+    // "수정" — 정확히 1개만 선택돼 있으면 기존 단일 품목 상세 수정창(openItemEdit)을,
+    // 2개 이상이면 지금처럼 일괄수정 모달을 연다(요청, 2026-12-04: 카드 클릭이 선택으로
+    // 바뀌면서 상세창은 이 버튼으로 열게 됨).
     function _sfOpenBulkEdit() {
         if (!_sfSelected.size) { alert('먼저 품목을 하나 이상 선택해주세요.'); return; }
+        if (_sfSelected.size === 1) {
+            const key = Array.from(_sfSelected)[0];
+            const item = (window._srLastDeduped || []).find(d => _sfItemKey(d) === key);
+            if (item) { openItemEdit(item.code, item.round, item.color, item._sheetRow); return; }
+        }
         _sfBulkStatus = null;
         _sfBulkStatusOpenGroup = null;
         document.getElementById('sfBulkCount').textContent = _sfSelected.size + '개 품목 선택됨';
