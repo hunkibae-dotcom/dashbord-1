@@ -3920,8 +3920,8 @@ async function _tblBulkDeleteFromSearch() {
   }));
 
   alert(`삭제 완료 ${okCount}건` + (failCount ? `, 실패 ${failCount}건` : ''));
-  _tblMultiSelectMode = false;
   _tblSelectedKeys.clear();
+  _tblLastClickedKey = null;
   _updateTblMultiBtn();
   loadData(true);
 }
@@ -3954,7 +3954,6 @@ function _qsSnapshotFilters() {
     tableSortKey: tableSortKey,
     tableSortDir: tableSortDir,
     tblPage: _tblPage,
-    tblMultiSelectMode: _tblMultiSelectMode,
     tblSelectedKeys: new Set(_tblSelectedKeys)
   };
 }
