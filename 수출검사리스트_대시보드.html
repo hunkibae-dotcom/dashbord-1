@@ -12986,7 +12986,9 @@ function _spuMapBlockingStatus(raw) {
   return '미등록';
 }
 // grd_inStockPlan_* 추출 — 1행이 제목줄(또는 헤더)일 수 있어 2행째부터 읽는다.
-// D=3 품질검사, G=6 제품코드, H=7 색상(0-based).
+// D=3 품질검사, G=6 제품코드, H=7 색상, J=9 수량(0-based) — 수량은 "검사대기" 판정에만
+// 쓴다(요청, 2026-12-03: 같은 코드+색상이 여러 행으로 나뉘어 업로드됐을 때, 그중
+// "검사대기"로 찍힌 행들의 수량 합이 시트상 정수량만큼 차야 "대기"로 본다).
 function _spuExtractBlockingRows(grid) {
   const rows = [];
   for (let i = 1; i < grid.length; i++) {
@@ -12995,7 +12997,7 @@ function _spuExtractBlockingRows(grid) {
     const code = (row[6] || '').toString().trim();
     const color = (row[7] || '').toString().trim();
     if (!code || !color) continue;
-    rows.push({ code: code, color: color, status: _spuMapBlockingStatus(row[3]) });
+    rows.push({ code: code, color: color, status: _spuMapBlockingStatus(row[3]), qty: parseFloat(row[9]) || 0 });
   }
   return rows;
 }
