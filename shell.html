@@ -4321,7 +4321,7 @@
     // 날짜까지 같이 걸면) 실제 데이터와 절대 안 맞아 매번 0건만 나왔다. 수출현황 시트의
     // "재고활용" 상태도 목록에 아예 없어서 "전체 선택"을 해도 그 항목들만 빠지고 있었음.
     const _SF_SOURCE_META = {
-        standard: { label: '수출현황', statuses: ['입고','미입고','회수중','생산중','일부입고','포장완료','출고완료','피킹','재고활용'] },
+        standard: { label: '수출현황', statuses: ['입고','미입고','회수중','생산중','물류재고','일부입고','포장완료','출고완료','피킹','재고활용'] },
         shipped:  { label: '출고',     statuses: ['출고','피킹','미포장'] },
         stock:    { label: '실재고',   statuses: ['미확인','포장대기','포장완료','철물','미포장'] },
     };
@@ -5857,6 +5857,7 @@
         { key:'미입고',   label:'미입고',    color:'#64748B', icon:'fa-clock',            match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('미입고') },
         { key:'회수중',   label:'회수중',    color:'#A21CAF', icon:'fa-truck-ramp-box',   match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('회수중') },
         { key:'생산중',   label:'생산중',    color:'#6366F1', icon:'fa-industry',         match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('생산중') },
+        { key:'물류재고', label:'물류 재고', color:'#DB2777', icon:'fa-warehouse',        match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('물류재고') },
         { key:'일부입고', label:'일부 입고', color:'#F59E0B', icon:'fa-hourglass-half',   match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('일부입고') },
         { key:'재고활용', label:'재고 활용', color:'#22D3EE', icon:'fa-recycle',          match:d => d.source==='standard' && d.status.replace(/\s+/g,'').includes('재고활용') },
         { key:'포장대기', label:'포장 대기', color:'#FF9100', icon:'fa-box-open',         match:d => d.source==='stock' && (d.status.replace(/\s+/g,'').includes('미확인') || d.status.replace(/\s+/g,'').includes('포장대기')) },
@@ -6988,7 +6989,7 @@
     // 실제로 온 시트(item.source: standard/stock/shipped)를 기본 기준으로 보여주되
     // 다른 기준으로도 전환해 볼 수 있게 한다.
     const PKG_STATUS_GROUPS = {
-        standard: ['미입고', '회수중', '생산중', '입고', '일부입고', '일부포장완료', '포장대기', '포장완료', '피킹', '출고', '재고활용'],
+        standard: ['미입고', '회수중', '생산중', '물류재고', '입고', '일부입고', '일부포장완료', '포장대기', '포장완료', '피킹', '출고', '재고활용'],
         stock:    ['미확인', '포장대기', '포장완료', '철물', '미포장'],
         shipped:  ['출고', '피킹', '미포장'],
     };
@@ -6998,12 +6999,12 @@
         { key: 'stock', label: '충주공장 재고' },
         { key: 'shipped', label: '출고완료' },
     ];
-    const PKG_STATUS_COLOR = { 미입고:'#DC2626', 회수중:'#A21CAF', 생산중:'#6366F1', 입고:'#38BDF8', 일부입고:'#FBBF24', 미확인:'#64748B', 포장대기:'#F59E0B', 포장완료:'#3B82F6', 일부포장완료:'#0EA5E9', 철물:'#EF4444', 미포장:'#94A3B8', 피킹:'#A78BFA', 출고:'#00E676', 재고활용:'#22D3EE' };
+    const PKG_STATUS_COLOR = { 미입고:'#DC2626', 회수중:'#A21CAF', 생산중:'#6366F1', 물류재고:'#DB2777', 입고:'#38BDF8', 일부입고:'#FBBF24', 미확인:'#64748B', 포장대기:'#F59E0B', 포장완료:'#3B82F6', 일부포장완료:'#0EA5E9', 철물:'#EF4444', 미포장:'#94A3B8', 피킹:'#A78BFA', 출고:'#00E676', 재고활용:'#22D3EE' };
     // 일괄수정 진행상태 처리 분기용(PC 웹과 동일, 요청 2026-11-27: "일괄수정창을
     // 웹과 동일하게 바꿔줘") — 이동(입고/일부입고/출고/피킹)이 필요 없으면서도
     // "수출 현황"에만 있는 상태는 pkgUpdateMainStatusBatch로, 그 외(포장완료/철물/
     // 미확인/포장대기/미포장처럼 실재고에도 있는 상태)는 pkgUpdateStatusBatch로 보낸다.
-    const PKG_EXPORT_ONLY_STATUSES = ['미입고', '재고활용', '회수중', '생산중', '일부포장완료'];
+    const PKG_EXPORT_ONLY_STATUSES = ['미입고', '재고활용', '회수중', '생산중', '물류재고', '일부포장완료'];
     let _ieBasis = 'standard';
 
     function _ieApplyCardToggle(prefix, editing) {
