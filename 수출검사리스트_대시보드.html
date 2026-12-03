@@ -5655,6 +5655,32 @@ async function _rpUploadPhotoToServerTracked(key, side, dataUrl) {
   }
 }
 
+// 사진이 "이 기기엔 있는데 서버엔 아직 없는"(업로드 도중 앱이 백그라운드로 가서
+// 끊겼거나, 실패 배너를 놓친) 상태로 남아있으면 다음에 보고서를 열 때나 앱이 다시
+// 화면에 보일 때 조용히 알아서 재시도한다(요청, 2026-12-03: "앱에서 검사사진과
+// 포장사진을 업데이트했었는데 나중에보면 사진이 초기화되어있는경우가 종종있다").
+// _reportSelected는 스크립트 로드 시 _rpLoadFromStorage가 이미 채워두므로, 보고서
+// 모달을 열지 않아도(= 아직 사진 박스가 화면에 없어도) 이 스윕 자체는 바로 돌 수 있다.
+function _rpRetryPendingPhotoUploads() {
+  Object.keys(_reportSelected).forEach(key => {
+    const sel = _reportSelected[key];
+    if (!sel) return;
+    ['product', 'package'].forEach(side => {
+      const photo = sel[side + 'Photo'];
+      const remote = sel[side + 'PhotoRemote'];
+      if (!photo || !photo.dataUrl || remote) return;
+      const flag = key.replace(/'/g, "\\'") + '|' + side;
+      if (_rpPhotoUploadingKeys.has(flag)) return; // 이미 재시도 중
+      _rpUploadPhotoToServerTracked(key, side, photo.dataUrl);
+    });
+  });
+}
+// 화면이 다시 보일 때(앱을 백그라운드에 뒀다가 돌아왔을 때 포함)마다 한 번씩 돌려서,
+// 그 사이 끊겼을 수 있는 업로드를 바로바로 복구한다.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') _rpRetryPendingPhotoUploads();
+});
+
 function openReportModal() {
   const modal = document.getElementById('reportModal');
   modal.style.transform = 'translateX(0)';
@@ -5673,6 +5699,7 @@ function openReportModal() {
     renderReportList();
     if (overlay) overlay.style.display = 'none';
     _rpFetchSharedReportData();
+    _rpRetryPendingPhotoUploads();
   }));
   _armBackTrap();
 }
