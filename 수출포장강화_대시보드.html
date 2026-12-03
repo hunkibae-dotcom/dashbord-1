@@ -5344,21 +5344,17 @@
                 // 상차준비완료 때문에생긴 노란색 바탕은 없애도돼").
                 const _isShipReadyRow = _pkgNoteHasShipReady(item.note) && item._pkgOrigin !== 'shipped';
                 const _shipReadyBg = 'rgba(250,204,21,.30)';
-                tr.style.cssText = 'border-bottom:1px solid #f1f5f9;transition:background .1s;cursor:pointer;' + (_isShipReadyRow ? `background:${_shipReadyBg};` : '');
-                tr.onmouseenter = function(){ this.style.background = _isShipReadyRow ? _shipReadyBg : '#f8fafc'; };
-                tr.onmouseleave = function(){ this.style.background = _isShipReadyRow ? _shipReadyBg : ''; };
                 const _pkgKey = 'pkg_' + _rowIdx;
-                window._pkgRowMap[_pkgKey] = item;
-                if (_pkgMultiSelectMode) {
-                    // 다중선택 모드에서는 행 클릭으로 수정창이 뜨지 않고 체크만 토글된다.
-                    tr.addEventListener('click', (ev) => {
-                        if (ev.target && ev.target.classList && ev.target.classList.contains('pkg-row-chk')) return;
-                        const chk = tr.querySelector('.pkg-row-chk');
-                        if (chk) { chk.checked = !chk.checked; pkgToggleRowSelect(_pkgKey, chk.checked); }
-                    });
-                } else {
-                    tr.addEventListener('click', () => openPkgItemDetail(_pkgKey));
-                }
+                // 행 클릭 = 선택(엑셀 셀 선택처럼, 요청 2026-12-04) — 선택된 행은 옅은
+                // 파란색으로 강조하고, 상차준비 노란색보다 우선한다(방금 사람이 한 조작이라
+                // 더 눈에 띄어야 함).
+                const _isSelectedRow = _pkgSelectedKeys.has(_pkgKey);
+                const _selectedBg = 'rgba(37,99,235,.10)';
+                const _baseBg = _isSelectedRow ? _selectedBg : (_isShipReadyRow ? _shipReadyBg : '');
+                tr.style.cssText = 'border-bottom:1px solid #f1f5f9;transition:background .1s;cursor:pointer;' + (_baseBg ? `background:${_baseBg};` : '');
+                tr.onmouseenter = function(){ this.style.background = _isSelectedRow ? _selectedBg : (_isShipReadyRow ? _shipReadyBg : '#f8fafc'); };
+                tr.onmouseleave = function(){ this.style.background = _baseBg; };
+                tr.addEventListener('click', (ev) => _pkgHandleRowClick(_pkgKey, ev));
                 // CBM은 "같은 코드의 다른 차수들" 평균이 아니라 반드시 이 행 자신의 실제
                 // 규격이어야 한다 — CBM은 입고가 된 실제품(충주공장 재고/출고 완료)에만
                 // 의미가 있는, 수주마다 수기로 입력하는 값이라 코드가 같다고 같은 값일
