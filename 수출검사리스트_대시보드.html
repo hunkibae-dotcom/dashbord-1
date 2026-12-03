@@ -5632,10 +5632,26 @@ async function _rpUploadPhotoToServer(key, side, dataUrl) {
       // 조용히 무시하면 "공유된다더니 안 보인다"처럼 실패한 줄도 모르고 지나가게 된다 —
       // 이 기기 화면엔 이미 사진이 보이니 작업 흐름은 안 막되, 공유는 실패했다고 알리고
       // 재시도 버튼을 띄운다(요청, 2026-10-30).
-      _rpShowErrorBanner('사진 공유 실패(이 기기엔 저장됨): ' + (json.message || '알 수 없는 오류'), '재시도', () => _rpUploadPhotoToServer(key, side, dataUrl));
+      _rpShowErrorBanner('사진 공유 실패(이 기기엔 저장됨): ' + (json.message || '알 수 없는 오류'), '재시도', () => _rpUploadPhotoToServerTracked(key, side, dataUrl));
     }
   } catch (e) {
-    _rpShowErrorBanner('사진 공유 업로드 실패(이 기기엔 저장됨) — 네트워크를 확인해주세요', '재시도', () => _rpUploadPhotoToServer(key, side, dataUrl));
+    _rpShowErrorBanner('사진 공유 업로드 실패(이 기기엔 저장됨) — 네트워크를 확인해주세요', '재시도', () => _rpUploadPhotoToServerTracked(key, side, dataUrl));
+  }
+}
+// _rpUploadPhotoToServer에 "업로드중" 표시(_rpPhotoBox의 반투명 스피너 오버레이)를
+// 입혀서 호출하는 래퍼 — 사진을 올리는 모든 경로(보고서 탭 실시간 업로드, 품목
+// 수정창의 저장 큐, 재시도 버튼)가 전부 이 래퍼를 거치게 해서 어디서 업로드하든
+// 항상 같은 표시가 뜨게 한다.
+async function _rpUploadPhotoToServerTracked(key, side, dataUrl) {
+  const safeKey = key.replace(/'/g, "\\'");
+  const flag = safeKey + '|' + side;
+  _rpPhotoUploadingKeys.add(flag);
+  _rpRefreshRow(key);
+  try {
+    await _rpUploadPhotoToServer(key, side, dataUrl);
+  } finally {
+    _rpPhotoUploadingKeys.delete(flag);
+    _rpRefreshRow(key);
   }
 }
 
