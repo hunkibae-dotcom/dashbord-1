@@ -2109,10 +2109,6 @@ try {
         <button onclick="qcDrawingConfirmSelected()" id="qcDrawingOkBtn" disabled class="py-2 px-5 rounded-lg border-2 border-emerald-500 bg-emerald-50 text-emerald-600 font-bold text-[13px] disabled:opacity-40 flex items-center gap-1.5"><i class="fa-solid fa-print"></i>도면 출력완료 처리</button>
       </div>
 
-      <div id="qfoot-manual" class="flex items-center justify-end" style="display:none;">
-        <button onclick="qcMrSubmit()" id="mrSubmitBtn" class="w-full py-3 rounded-xl bg-accent-500 hover:bg-accent-600 text-white font-bold text-[14px] flex items-center justify-center gap-2"><i class="fa-solid fa-check"></i><span id="mrSubmitLabel">신규 등록 (1건)</span></button>
-      </div>
-
     </div>
   </div>
 </div>
@@ -12475,9 +12471,10 @@ function _qcNewItems() {
   return _qcNewFac === 'all' ? items : items.filter(d => d.공장 === _qcNewFac);
 }
 
-// 탭 전환 — 확인(notify)/등록(confirm)/도면출력여부(drawing)/신규등록(manual).
+// 탭 전환 — 확인(notify)/등록(confirm)/도면출력여부(drawing). 신규등록(manual)은
+// 제품검색 표의 "추가" 버튼으로 옮겼다(요청, 2026-12-04).
 function qcSwitchTab(tab) {
-  ['notify', 'confirm', 'drawing', 'manual'].forEach(t => {
+  ['notify', 'confirm', 'drawing'].forEach(t => {
     document.getElementById('qtabBtn-' + t)?.classList.toggle('on', t === tab);
     document.getElementById('qtab-' + t).style.display = (t === tab) ? 'flex' : 'none';
     document.getElementById('qfoot-' + t).style.display = (t === tab) ? 'flex' : 'none';
