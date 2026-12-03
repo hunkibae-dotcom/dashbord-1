@@ -5415,6 +5415,160 @@
             _pkgRenderPagination(state.filteredData.length, _pkgTotalPages);
         }
 
+        // ── 제품검색 표: 적재/상태 칼럼 "바로 수정" 미니 입력창/드롭다운 ────────────
+        // 행을 클릭하면 열리는 전체 수정창(openPkgItemDetail)과 별개로, 이 두 칼럼만
+        // 클릭하면 그 자리에서 바로 값을 바꿀 수 있다(요청, 2026-12-03: 스케치로 설명).
+        // 저장 로직은 전체 수정창(savePkgItemDetail)이 쓰는 것과 똑같은 GAS action을
+        // 그대로 재사용해서 두 경로가 서로 다르게 동작하지 않게 한다.
+        let _pkgQuickEditPopupEl = null;
+        function _pkgCloseQuickEdit() {
+            if (_pkgQuickEditPopupEl) { _pkgQuickEditPopupEl.remove(); _pkgQuickEditPopupEl = null; }
+            document.removeEventListener('mousedown', _pkgQuickEditOutsideHandler, true);
+            window.removeEventListener('scroll', _pkgCloseQuickEdit, true);
+            window.removeEventListener('resize', _pkgCloseQuickEdit);
+        }
+        function _pkgQuickEditOutsideHandler(e) {
+            if (_pkgQuickEditPopupEl && !_pkgQuickEditPopupEl.contains(e.target)) _pkgCloseQuickEdit();
+        }
+        // cellEl 기준 바로 아래(화면 밖으로 넘치면 위쪽)에 띄운다 — 표가 스크롤 컨테이너
+        // 안에 있어서 position:relative 대신 뷰포트 기준 고정 좌표로 body에 올린다.
+        function _pkgRenderQuickEditPopup(cellEl, itemsHtml, minWidth) {
+            _pkgCloseQuickEdit();
+            const rect = cellEl.getBoundingClientRect();
+            const pop = document.createElement('div');
+            pop.onclick = (e) => e.stopPropagation();
+            const openUp = rect.bottom + 220 > window.innerHeight;
+            pop.style.cssText = `position:fixed;${openUp ? `bottom:${window.innerHeight - rect.top + 4}px;` : `top:${rect.bottom + 4}px;`}left:${Math.max(6, rect.left)}px;min-width:${minWidth || 120}px;max-width:220px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.2);z-index:9999;padding:4px;`;
+            pop.innerHTML = itemsHtml;
+            document.body.appendChild(pop);
+            _pkgQuickEditPopupEl = pop;
+            setTimeout(() => {
+                document.addEventListener('mousedown', _pkgQuickEditOutsideHandler, true);
+                window.addEventListener('scroll', _pkgCloseQuickEdit, true);
+                window.addEventListener('resize', _pkgCloseQuickEdit);
+            }, 0);
+        }
+        // 성공 후 화면 반영은 전체 수정창(savePkgItemDetail)의 비-이동 경로와 동일하게
+        // 맞춘다 — 상품코드로 좁혀 본 상세표가 열려있으면 그걸, 아니면 메인 표를 다시 그린다.
+        function _pkgRefreshAfterQuickEdit() {
+            const exactCode = (document.getElementById('productCodeFilter')?.value || '').trim();
+            if (exactCode) renderProductDetailTable(exactCode);
+            else renderTable();
+            updateKPIs();
+            renderCharts();
+        }
+
+        function _pkgOpenQuickEditPallet(pkgKey, cellEl, ev) {
+            if (ev) ev.stopPropagation();
+            if (cellEl.querySelector('input')) return; // 이미 수정 중
+            const item = window._pkgRowMap ? window._pkgRowMap[pkgKey] : null;
+            if (!item) return;
+            const cur = (item.pallet && item.pallet !== '-') ? item.pallet : '';
+            cellEl.innerHTML = '';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = cur;
+            input.placeholder = '적재번호';
+            input.style.cssText = 'width:84px;padding:4px 6px;border:1.5px solid #0284c7;border-radius:6px;font-size:12.5px;text-align:center;outline:none;';
+            cellEl.appendChild(input);
+            input.focus(); input.select();
+            input.onclick = (e) => e.stopPropagation();
+            let canceled = false;
+            input.onkeydown = (e) => {
+                if (e.key === 'Enter') input.blur();
+                else if (e.key === 'Escape') { canceled = true; input.blur(); }
+            };
+            input.onblur = () => { if (canceled) renderTable(); else _pkgSaveQuickEditPallet(pkgKey, input.value); };
+        }
+        async function _pkgSaveQuickEditPallet(pkgKey, rawValue) {
+            const item = window._pkgRowMap ? window._pkgRowMap[pkgKey] : null;
+            if (!item) { renderTable(); return; }
+            const newPalletRaw = (rawValue || '').trim();
+            const origPallet = (item.pallet && item.pallet !== '-') ? item.pallet : '';
+            if (newPalletRaw === origPallet) { renderTable(); return; }
+            // 숫자만 입력하면 구글시트 수기입력과 같은 방식대로 "적재 N"으로 자동 접두한다
+            // (전체 수정창 savePkgItemDetail과 동일 규칙).
+            const sendPallet = /^\d+$/.test(newPalletRaw) ? ('적재 ' + newPalletRaw) : (newPalletRaw || '-');
+            const palletParams = { action: 'updatePallet', code: item.code, round: item.round, color: item.color, pallet: sendPallet };
+            // 같은 코드+건명+색상이 파렛트 분할로 여러 행에 나뉘어 있으면 row 없이는 전부
+            // 같이 바뀌어버리므로, 이 행 자신의 실제 시트 행 번호가 있으면 같이 보낸다
+            // (전체 수정창의 _pkgOrigSheetRow와 동일한 이유).
+            const sheetRow = item._pkgOrigin === 'stock' ? (item._sheetRow || null) : null;
+            if (sheetRow) palletParams.row = sheetRow;
+            try {
+                await _pkgFetchChecked(_pkgGasUrl() + '?' + new URLSearchParams(palletParams), '적재번호 저장');
+                item.pallet = sendPallet; // item은 state.data/state.filteredData가 참조하는 그 객체 자신
+                _pkgRefreshAfterQuickEdit();
+            } catch (e) {
+                alert(e.message || '적재번호 저장에 실패했습니다.');
+                renderTable();
+            }
+        }
+
+        function _pkgOpenQuickEditStatus(pkgKey, cellEl, ev) {
+            if (ev) ev.stopPropagation();
+            const item = window._pkgRowMap ? window._pkgRowMap[pkgKey] : null;
+            if (!item) return;
+            // 이 행은 이미 자신이 어느 시트(수출현황/실재고/출고완료) 소속인지 알고 있으니
+            // (item._pkgOrigin), 전체 수정창처럼 세 그룹을 전부 펼쳐 보여줄 필요 없이 그
+            // 소속 그룹 하나만 평평한 목록으로 보여준다.
+            const group = PKG_STATUS_GROUPS.find(g => g.key === (item._pkgOrigin || 'export')) || PKG_STATUS_GROUPS[0];
+            const cur = item.status;
+            const itemsHtml = group.statuses.map(v => {
+                const c = PKG_STATUS_COLOR[v] || '#64748b';
+                const isCur = v === cur;
+                return `<div class="pkg-qedit-pop-item" onclick="event.stopPropagation();_pkgQuickSetStatus('${pkgKey}','${v}')" style="padding:7px 10px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;color:${isCur ? c : '#334155'};${isCur ? `background:${c}1A;` : ''}">
+                    <span style="width:7px;height:7px;border-radius:50%;background:${c};flex-shrink:0;"></span>${v}
+                    ${isCur ? '<i class="fa-solid fa-check" style="font-size:9px;margin-left:auto;"></i>' : ''}
+                </div>`;
+            }).join('');
+            _pkgRenderQuickEditPopup(cellEl, itemsHtml, 130);
+        }
+        async function _pkgQuickSetStatus(pkgKey, newStatus) {
+            _pkgCloseQuickEdit();
+            const item = window._pkgRowMap ? window._pkgRowMap[pkgKey] : null;
+            if (!item || item.status === newStatus) return;
+            const gasUrl = _pkgGasUrl();
+            if (PKG_MIGRATION_STATUSES.includes(newStatus)) {
+                // 입고/일부입고/출고/피킹은 시트 간 실제 이동(수출현황→재고/출고완료)이라
+                // 전체 수정창(savePkgItemDetail)과 완전히 같은 action으로 보낸다.
+                let partialQty = null;
+                if (newStatus === '일부입고') {
+                    const qv = prompt(`"${item.round || ''} / ${item.code || ''}" 실제 입고 수량을 입력해주세요. (전체 ${item.qty}개 중)`);
+                    if (qv === null) return;
+                    const n = Number((qv || '').trim());
+                    if (!qv || isNaN(n) || n <= 0) { alert('수량을 올바르게 입력해주세요.'); return; }
+                    partialQty = n;
+                }
+                if (!confirm(`"${item.round || ''} / ${item.code || ''}"을(를) "${newStatus}" 상태로 바꾸고 실제로 이동할까요?`)) return;
+                const isIncoming = (newStatus === '입고' || newStatus === '일부입고');
+                const action = isIncoming ? 'pkgProcessIncoming' : 'pkgProcessShipOut';
+                const color = _pkgNormColor(item.color);
+                const payload = isIncoming
+                    ? { code: item.code, round: item.round, color: color, qty: partialQty }
+                    : { code: item.code, round: item.round, color: color, status: newStatus };
+                try {
+                    const res = await fetch(gasUrl, { method: 'POST', body: JSON.stringify({ action: action, items: [payload] }), signal: AbortSignal.timeout(60000) }).then(r => r.json());
+                    if (_pkgIsGasError(res)) throw new Error((res && res.message) || '처리 중 오류가 발생했습니다.');
+                    // 시트를 넘나들며 실제로 이동했으므로 화면도 구글시트에서 다시 전부
+                    // 받아와 정확하게 맞춘다(전체 수정창과 동일).
+                    syncWithGoogleSheets(false);
+                } catch (e) {
+                    alert('이동 실패: ' + (e.message || e));
+                }
+                return;
+            }
+            const statusAction = PKG_EXPORT_ONLY_STATUSES.includes(newStatus) ? 'updateMainStatus' : 'updateStatus';
+            try {
+                await _pkgFetchChecked(gasUrl + '?' + new URLSearchParams({ action: statusAction, code: item.code, round: item.round, color: item.color, status: newStatus }), '진행상태 저장');
+                item.status = newStatus;
+                item.statusLabel = newStatus; // 안 바꾸면 화면 배지는 항상 statusLabel을 우선해서 보여줘서 예전 라벨이 그대로 남는다
+                _pkgRefreshAfterQuickEdit();
+            } catch (e) {
+                alert(e.message || '상태 저장에 실패했습니다.');
+            }
+        }
+
         // 품질검사 대시보드 보고서 목록(_rpRenderPagination)과 같은 방식 — 현재 페이지
         // 주변 번호(1,2,3,4...) 버튼을 보여주고 양 끝엔 처음/이전·다음/마지막 버튼을 둔다.
         // 전부 다 보여주면(품목이 많을 때 수십 페이지) 버튼이 끝없이 늘어서므로 창(window)
