@@ -5640,6 +5640,311 @@
             }
         }
 
+        // ── 제품검색 표 툴바 정리 — 시트 드롭다운 + 삭제/추가(요청, 2026-12-04) ─────────
+        function _pkgToggleSourceMenu(btn, ev) {
+            if (ev) ev.stopPropagation();
+            const opts = [['all', '전체'], ['active', '입고현황'], ['stock', '실재고'], ['pallet', '적재'], ['shipped', '출고']];
+            const itemsHtml = opts.map(([v, label]) => {
+                const isCur = _activeSourceFilter === v;
+                return `<div class="pkg-qedit-pop-item" onclick="event.stopPropagation();setSourceFilter('${v}');_pkgCloseQuickEdit();" style="padding:7px 10px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;color:${isCur ? '#6D5CE8' : '#334155'};${isCur ? 'background:rgba(109,92,232,.1);' : ''}">
+                    <span style="width:7px;height:7px;border-radius:50%;background:#6D5CE8;flex-shrink:0;"></span>${label}
+                    ${isCur ? '<i class="fa-solid fa-check" style="font-size:9px;margin-left:auto;"></i>' : ''}
+                </div>`;
+            }).join('');
+            _pkgRenderQuickEditPopup(btn, itemsHtml, 130);
+        }
+
+        // "삭제" — 기존 다중선택(_pkgMultiSelectMode/_pkgSelectedKeys)으로 체크한 품목을
+        // 바로 지운다. 일괄수정 모달 안의 pkgBulkDelete와 같은 GAS action:
+        // 'pkgDeleteItemsBatch' 호출을 모달 없이 바로 수행하는 버전.
+        async function _pkgBulkDeleteFromSearch() {
+            if (!_pkgMultiSelectMode || _pkgSelectedKeys.size === 0) {
+                alert('먼저 "선택" 버튼으로 삭제할 품목을 체크해주세요.');
+                return;
+            }
+            const items = Array.from(_pkgSelectedKeys).map(k => window._pkgRowMap && window._pkgRowMap[k]).filter(Boolean);
+            if (!items.length) { alert('선택된 품목을 찾을 수 없습니다.'); return; }
+            if (!confirm(`선택하신 ${items.length}개의 항목을 삭제하시겠습니까?`)) return;
+            try {
+                const res = await fetch(_pkgGasUrl(), {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'pkgDeleteItemsBatch', items: items.map(it => ({ code: it.code, round: it.round, color: it.color })) }),
+                    signal: AbortSignal.timeout(60000)
+                }).then(r => r.json());
+                if (_pkgIsGasError(res)) throw new Error((res && res.message) || '삭제 중 오류가 발생했습니다.');
+                alert(`삭제 완료 ${res.deletedCount || items.length}건`);
+                pkgExitMultiSelectMode();
+                syncWithGoogleSheets(false);
+            } catch (e) {
+                alert('삭제 실패: ' + (e.message || e));
+            }
+        }
+
+        // ── "추가" — 품질검사 대시보드의 "신규등록"과 같은 생각으로, 제품검색 화면 안에서
+        // 바로 신규 품목을 등록한다(요청, 2026-12-04). 누르면 버튼이 취소(X)로 바뀌고
+        // 품목 리스트 자리가 입력 폼(pkgAddPanel)으로 바뀐다 — 다시 누르면 누르기 "직전"
+        // 필터/검색/정렬/페이지/다중선택 상태를 정확히 복원한다.
+        let _pkgAddMode = false;
+        let _pkgFilterSnapshot = null;
+        function _pkgSnapshotFilters() {
+            return {
+                roundFilter: document.getElementById('roundFilter').value,
+                productCodeFilter: document.getElementById('productCodeFilter').value,
+                colorFilter: document.getElementById('colorFilter').value,
+                palletFilter: document.getElementById('palletFilter').value,
+                noteFilter: document.getElementById('noteFilter').value,
+                webDateField: _webDateField,
+                startDateFilter: document.getElementById('startDateFilter').value,
+                endDateFilter: document.getElementById('endDateFilter').value,
+                sortConfig: Object.assign({}, sortConfig),
+                activeStatusFilters: new Set(activeStatusFilters),
+                activePtypeFilters: new Set(activePtypeFilters),
+                activePcatFilters: new Set(activePcatFilters),
+                pkgShipReadyFilter: _pkgShipReadyFilter,
+                activeSourceFilter: _activeSourceFilter,
+                cardRoundFilter: cardRoundFilter ? new Set(cardRoundFilter) : null,
+                pkgCurrentPage: _pkgCurrentPage,
+                pkgMultiSelectMode: _pkgMultiSelectMode,
+                pkgSelectedKeys: new Set(_pkgSelectedKeys)
+            };
+        }
+        function _pkgRestoreFilters(snap) {
+            if (!snap) return;
+            document.getElementById('roundFilter').value = snap.roundFilter;
+            document.getElementById('productCodeFilter').value = snap.productCodeFilter;
+            document.getElementById('colorFilter').value = snap.colorFilter;
+            document.getElementById('palletFilter').value = snap.palletFilter;
+            document.getElementById('noteFilter').value = snap.noteFilter;
+            _webDateField = snap.webDateField;
+            ['wdfDate', 'wdfDue', 'wdfArrive', 'wdfReg'].forEach(id => {
+                const b = document.getElementById(id);
+                if (b) { b.style.background = 'transparent'; b.style.color = '#64748b'; }
+            });
+            if (_webDateField) {
+                const map = { date: 'wdfDate', dueDate: 'wdfDue', arriveDate: 'wdfArrive', regDate: 'wdfReg' };
+                const active = document.getElementById(map[_webDateField]);
+                if (active) { active.style.background = '#6D5CE8'; active.style.color = '#fff'; }
+            }
+            document.getElementById('startDateFilter').value = snap.startDateFilter;
+            document.getElementById('endDateFilter').value = snap.endDateFilter;
+            sortConfig = snap.sortConfig;
+            activeStatusFilters = snap.activeStatusFilters;
+            activePtypeFilters = snap.activePtypeFilters;
+            activePcatFilters = snap.activePcatFilters;
+            _pkgShipReadyFilter = snap.pkgShipReadyFilter;
+            _activeSourceFilter = snap.activeSourceFilter;
+            cardRoundFilter = snap.cardRoundFilter;
+            _pkgCurrentPage = snap.pkgCurrentPage;
+            _pkgMultiSelectMode = snap.pkgMultiSelectMode;
+            _pkgSelectedKeys = snap.pkgSelectedKeys;
+            _pkgUpdateSourceDropdownLabel();
+            _syncStatusFilterUI();
+            _syncPtypeFilterUI();
+            _syncPcatFilterUI();
+            if (typeof _syncPkgShipReadyFilterUI === 'function') _syncPkgShipReadyFilterUI();
+            const msBtn = document.getElementById('pkgMultiSelectBtn');
+            if (msBtn) msBtn.innerHTML = _pkgMultiSelectMode ? '<i class="fa-solid fa-xmark"></i> 선택취소' : '<i class="fa-solid fa-list-check"></i> 선택';
+            const hcell = document.getElementById('pkgCheckboxHeaderCell');
+            if (hcell) hcell.style.display = _pkgMultiSelectMode ? '' : 'none';
+            applyFilters();
+        }
+        function _pkgToggleAddMode() {
+            const btn = document.getElementById('pkgAddToggleBtn');
+            const browseArea = document.getElementById('pkgBrowseArea');
+            const addPanel = document.getElementById('pkgAddPanel');
+            if (!_pkgAddMode) {
+                _pkgFilterSnapshot = _pkgSnapshotFilters();
+                _pkgAddMode = true;
+                if (browseArea) browseArea.style.display = 'none';
+                if (addPanel) addPanel.style.display = '';
+                if (btn) { btn.innerHTML = '<i class="fa-solid fa-xmark"></i> 취소'; btn.style.color = '#dc2626'; }
+                _pkgMrResetForm();
+            } else {
+                _pkgAddMode = false;
+                if (addPanel) addPanel.style.display = 'none';
+                if (browseArea) browseArea.style.display = '';
+                if (btn) { btn.innerHTML = '<i class="fa-solid fa-plus"></i> 추가'; btn.style.color = ''; }
+                _pkgRestoreFilters(_pkgFilterSnapshot);
+                _pkgFilterSnapshot = null;
+            }
+        }
+
+        // ── "추가" 입력 폼 — 공통정보(건명/납기일/상차일) + 품목행(품목구분/단품코드/
+        // 색상/수량/제품종류/PE폼유형). 품질검사 "신규등록"의 qcMrHandlePaste와 같은
+        // 생각으로 여러 행 붙여넣기를 지원한다. 품목별 "비고"는 두지 않는다 — "수출
+        // 현황" I열(비고)은 이미 신규행 감지에 "신규" 고정 문자열로 쓰이고 있어서
+        // 같은 칸에 둘 다 넣을 수 없다(사용자 확인, 2026-12-04).
+        const PKG_MR_FIELD_ORDER = ['cat', 'code', 'color', 'qty', 'ptype', 'peType'];
+        const PKG_MR_FIELD_SEL = { cat: '.pkg-mr-cat', code: '.pkg-mr-code', color: '.pkg-mr-color', qty: '.pkg-mr-qty', ptype: '.pkg-mr-ptype', peType: '.pkg-mr-petype' };
+        const PKG_MR_FIELD_HEADERS = ['품목구분', '단품코드', '색상', '수량', '제품종류', 'PE폼유형'];
+        let _pkgMrRowSeq = 0;
+        function _pkgMrRowHtml(id) {
+            const ptypeOpts = PKG_PRODUCT_TYPES.map(t => `<option value="${t}">${t}</option>`).join('');
+            const peOpts = PKG_PE_TYPE_OPTIONS.map(t => `<option value="${t}">${t}</option>`).join('');
+            return `<div class="pkg-mr-row" data-id="${id}" style="display:grid;grid-template-columns:1.1fr 1fr 0.7fr 0.6fr 0.9fr 0.9fr 24px;gap:6px;align-items:center;">
+                <input type="text" list="pkgPcatDatalist" class="pkg-mr-cat" placeholder="품목구분" onpaste="_pkgMrHandlePaste(event, ${id}, 'cat')" style="width:100%;padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;font-size:12px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                <input type="text" class="pkg-mr-code" placeholder="코드(여러줄 붙여넣기 가능)" oninput="this.value=this.value.toUpperCase();_pkgMrOnCodeInput(${id})" onpaste="_pkgMrHandlePaste(event, ${id}, 'code')" style="width:100%;padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;font-size:12px;font-family:monospace;color:#334155;background:#fff;outline:none;box-sizing:border-box;text-transform:uppercase;">
+                <input type="text" class="pkg-mr-color" placeholder="색상" oninput="this.value=this.value.toUpperCase();" onpaste="_pkgMrHandlePaste(event, ${id}, 'color')" style="width:100%;padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;font-size:12px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                <input type="number" class="pkg-mr-qty" placeholder="EA" onpaste="_pkgMrHandlePaste(event, ${id}, 'qty')" style="width:100%;padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;font-size:12px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                <select class="pkg-mr-ptype" onchange="_pkgMrOnPtypeChange(${id})" style="width:100%;padding:7px 4px;border:1px solid #e2e8f0;border-radius:7px;font-size:11.5px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                    <option value="">선택안함</option>${ptypeOpts}
+                </select>
+                <select class="pkg-mr-petype" style="width:100%;padding:7px 4px;border:1px solid #e2e8f0;border-radius:7px;font-size:11.5px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                    <option value="">선택안함</option>${peOpts}
+                </select>
+                <button onclick="_pkgMrRemoveRow(${id})" title="이 줄 삭제" style="width:24px;height:24px;border:none;background:none;color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-trash-can" style="font-size:11px;"></i></button>
+            </div>`;
+        }
+        function _pkgMrAddRow() {
+            const id = _pkgMrRowSeq++;
+            document.getElementById('pkgMrItemRows').insertAdjacentHTML('beforeend', _pkgMrRowHtml(id));
+            _pkgMrRenumber();
+        }
+        function _pkgMrRemoveRow(id) {
+            const el = document.querySelector('.pkg-mr-row[data-id="' + id + '"]');
+            if (el) el.remove();
+            _pkgMrRenumber();
+        }
+        function _pkgMrRenumber() {
+            const rows = document.querySelectorAll('.pkg-mr-row');
+            const cntEl = document.getElementById('pkgMrItemCountLabel');
+            if (cntEl) cntEl.textContent = rows.length + '개 품목';
+            const subEl = document.getElementById('pkgMrSubmitLabel');
+            if (subEl) subEl.textContent = '신규 등록 (' + rows.length + '건)';
+        }
+        // 코드 자동완성 — 제품종류/PE폼유형은 이미 받아둔 _pkgServerSpecMap(코드별 속성
+        // 캐시)에서, 품목구분은 state.data에서 같은 코드의 가장 최근(납기일 기준) 행을
+        // 찾아 그대로 가져온다(요청대로 자유 입력이라 "강제로" 덮어쓰지 않고, 이미 사람이
+        // 입력해둔 칸은 건드리지 않는다).
+        function _pkgMrLookupByCode(code) {
+            if (!code) return null;
+            const spec = _pkgServerSpecMap[code.toUpperCase()];
+            const pool = (state.data || []).filter(d => (d.code || '').toUpperCase() === code);
+            pool.sort((a, b) => (b.dueDate || '').localeCompare(a.dueDate || ''));
+            const cat = pool.length ? _pkgItemProductCat(pool[0]) : '';
+            return {
+                cat: (cat && cat !== '미지정') ? cat : '',
+                ptype: spec ? (spec.productType || '') : '',
+                peType: spec ? (spec.peType || '') : ''
+            };
+        }
+        function _pkgMrOnCodeInput(id) {
+            const row = document.querySelector('.pkg-mr-row[data-id="' + id + '"]');
+            if (!row) return;
+            const code = row.querySelector('.pkg-mr-code').value.trim().toUpperCase();
+            const found = _pkgMrLookupByCode(code);
+            if (!found) return;
+            const catInput = row.querySelector('.pkg-mr-cat');
+            if (found.cat && !catInput.value) catInput.value = found.cat;
+            const ptypeSel = row.querySelector('.pkg-mr-ptype');
+            if (found.ptype && !ptypeSel.value) ptypeSel.value = found.ptype;
+            const peSel = row.querySelector('.pkg-mr-petype');
+            if (found.peType && !peSel.value) peSel.value = found.peType;
+        }
+        // 엑셀/시트에서 여러 줄을 한 번에 복사해서 붙여넣으면(요청, 2026-12-04: "품질검사
+        // 처럼 여러 행을 복사해서 붙히면 똑같이 여러행이 입력되고") 한 줄씩 입력하지
+        // 않고 바로 여러 품목 줄로 펼쳐준다 — 품질검사의 qcMrHandlePaste와 같은 방식.
+        function _pkgMrHandlePaste(e, id, startField) {
+            const text = (e.clipboardData || window.clipboardData).getData('text');
+            if (!text || (!text.includes('\n') && !text.includes('\t'))) return;
+            e.preventDefault();
+            let lines = text.split(/\r\n|\r|\n/).filter(l => l.trim() !== '');
+            if (!lines.length) return;
+            let parsed = lines.map(l => l.split('\t').map(s => s.trim()));
+            if (PKG_MR_FIELD_HEADERS.includes(parsed[0][0])) parsed = parsed.slice(1);
+            if (!parsed.length) return;
+            const startFieldIdx = Math.max(0, PKG_MR_FIELD_ORDER.indexOf(startField || 'code'));
+            let rows = Array.from(document.querySelectorAll('.pkg-mr-row'));
+            let startIdx = rows.findIndex(r => r.dataset.id === String(id));
+            if (startIdx < 0) startIdx = rows.length - 1;
+            parsed.forEach((cols, i) => {
+                let row = rows[startIdx + i];
+                if (!row) {
+                    _pkgMrAddRow();
+                    rows = Array.from(document.querySelectorAll('.pkg-mr-row'));
+                    row = rows[rows.length - 1];
+                }
+                cols.forEach((val, ci) => {
+                    const fieldIdx = startFieldIdx + ci;
+                    if (fieldIdx >= PKG_MR_FIELD_ORDER.length) return;
+                    const field = PKG_MR_FIELD_ORDER[fieldIdx];
+                    const el = row.querySelector(PKG_MR_FIELD_SEL[field]);
+                    if (!el) return;
+                    el.value = (field === 'qty' || field === 'ptype' || field === 'peType') ? val : val.toUpperCase();
+                });
+                _pkgMrOnCodeInput(row.dataset.id);
+            });
+        }
+        function _pkgMrRefreshPcatDatalist() {
+            const dl = document.getElementById('pkgPcatDatalist');
+            if (!dl) return;
+            dl.innerHTML = _pkgPcatListForSource().filter(v => v !== '미지정').map(v => `<option value="${v}">`).join('');
+        }
+        function _pkgMrResetForm() {
+            document.getElementById('pkgMrBuild').value = '';
+            document.getElementById('pkgMrDue').value = '';
+            document.getElementById('pkgMrShip').value = '';
+            const fb = document.getElementById('pkgMrFeedback');
+            if (fb) { fb.textContent = ''; fb.style.color = ''; }
+            document.getElementById('pkgMrItemRows').innerHTML = '';
+            _pkgMrRowSeq = 0;
+            _pkgMrRefreshPcatDatalist();
+            _pkgMrAddRow();
+        }
+        async function _pkgMrSubmit() {
+            const build = document.getElementById('pkgMrBuild').value.trim().toUpperCase();
+            const due = document.getElementById('pkgMrDue').value;
+            const ship = document.getElementById('pkgMrShip').value;
+            const fb = document.getElementById('pkgMrFeedback');
+            const rows = Array.from(document.querySelectorAll('.pkg-mr-row'));
+            const items = rows.map(r => ({
+                cat: r.querySelector('.pkg-mr-cat').value.trim(),
+                code: r.querySelector('.pkg-mr-code').value.trim().toUpperCase(),
+                color: r.querySelector('.pkg-mr-color').value.trim(),
+                qty: r.querySelector('.pkg-mr-qty').value.trim(),
+                ptype: r.querySelector('.pkg-mr-ptype').value,
+                peType: r.querySelector('.pkg-mr-petype').value
+            }));
+            if (!build) { fb.style.color = '#dc2626'; fb.textContent = '건명은 반드시 입력해주세요.'; return; }
+            if (items.some(it => !it.code)) { fb.style.color = '#dc2626'; fb.textContent = '모든 줄의 단품코드를 입력해주세요.'; return; }
+
+            const btn = document.getElementById('pkgMrSubmitBtn');
+            btn.disabled = true;
+            fb.style.color = '#64748b';
+            fb.textContent = '등록 중...';
+            try {
+                const url = _pkgGasUrl();
+                const res = await fetch(url, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'pkgManualRegisterItems', buildName: build, dueDate: due, shipDate: ship,
+                        items: items.map(it => ({ cat: it.cat, code: it.code, color: it.color, qty: it.qty }))
+                    }),
+                    signal: AbortSignal.timeout(60000)
+                }).then(r => r.json());
+                if (_pkgIsGasError(res)) throw new Error((res && res.message) || '등록 실패');
+                // 제품종류/PE폼유형은 "수출 현황"이 아니라 "상세스펙"(코드별 속성) 시트에
+                // 반영되므로 별도 액션으로 따로 보낸다 — 기존 단일 품목 수정창과 동일한
+                // 경로(updateProductSpec/_pkgSetPeType)를 그대로 재사용.
+                items.forEach(it => {
+                    if (it.ptype) {
+                        fetch(url, { method: 'POST', body: JSON.stringify({ action: 'updateProductSpec', code: it.code, productType: it.ptype }), signal: AbortSignal.timeout(20000) }).catch(() => {});
+                        _pkgServerSpecMap[it.code] = Object.assign({}, _pkgServerSpecMap[it.code], { code: it.code, productType: it.ptype });
+                    }
+                    if (it.peType) _pkgSetPeType(it.code, it.peType, '');
+                });
+                fb.style.color = '#16a34a';
+                fb.textContent = '✓ ' + items.length + '건 등록되었습니다.';
+                await syncWithGoogleSheets(false);
+                setTimeout(() => { if (_pkgAddMode) _pkgToggleAddMode(); }, 600);
+            } catch (e) {
+                fb.style.color = '#dc2626';
+                fb.textContent = '오류: ' + (e.message || e);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
         // 품질검사 대시보드 보고서 목록(_rpRenderPagination)과 같은 방식 — 현재 페이지
         // 주변 번호(1,2,3,4...) 버튼을 보여주고 양 끝엔 처음/이전·다음/마지막 버튼을 둔다.
         // 전부 다 보여주면(품목이 많을 때 수십 페이지) 버튼이 끝없이 늘어서므로 창(window)
