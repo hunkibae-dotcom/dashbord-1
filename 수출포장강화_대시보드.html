@@ -4916,8 +4916,9 @@
 
             rawData.forEach(item => {
                 const statusNorm = (item.status || '').toString().replace(/\s+/g, '').toLowerCase();
-                // 미입고: "미입고"·"회수중"(회수요청은 넣었지만 아직 미입고)·"생산중"(아직 생산 중) 또는 "일부입고" / 입고: "입고" 또는 "포장완료"
-                const isNotReceived = /미입고|회수중|생산중|일부입고/.test(statusNorm);
+                // 미입고: "미입고"·"회수중"(회수요청은 넣었지만 아직 미입고)·"생산중"(아직 생산 중)·
+                // "물류재고"(물류 창고 재고, 포장강화 셀 이동/입고처리 전) 또는 "일부입고" / 입고: "입고" 또는 "포장완료"
+                const isNotReceived = /미입고|회수중|생산중|물류재고|일부입고/.test(statusNorm);
 
                 if (isNotReceived) {
                     notReceivedQty += item.qty;
