@@ -4730,24 +4730,18 @@
         // 일렬 리스트 레이아웃(앱 제품검색 시안 리디자인 반영, 2026-10-14) — 칼럼처럼
         // 상태·적재/코드·건명/색상·수량/납기·상차 날짜가 한 줄에 정리되어, 위 정렬
         // 버튼으로 바로 오름↔내림 정렬할 수 있다. 흰색/회색 교차 줄무늬도 시안대로
-        // 넣었고, 선택 모드에선 체크된 줄만 보라색 톤으로 덮어쓴다.
+        // 넣었고, 카드를 클릭하면 바로 선택 토글(엑셀 셀 선택처럼)되어 파란 톤으로
+        // 덮어쓴다(요청, 2026-12-04 — "선택 모드"라는 전환 없이 항상 선택 가능).
         document.getElementById('srList').innerHTML = srPageItems.map((d, i) => {
             const idx = srPageStart + i;
             const _dst = d.status || '';
             const sc  = d.isDone ? '#00E676' : (_dst.includes('포장대기') ? '#FF9100' : (_dst === '일부포장완료' ? '#0EA5E9' : (_dst.includes('포장완료') ? '#3B82F6' : (_dst.includes('입고') ? '#38BDF8' : '#64748B'))));
-            const _sc = (d.code||'').replace(/'/g,"&#39;");
-            const _sr = (d.round||'').replace(/'/g,"&#39;");
-            const _scl = (d.color||'').replace(/'/g,"&#39;");
             const _pv = d.pallet || '';
             const key = _sfItemKey(d);
-            const selected = _sfSelectMode && _sfSelected.has(key);
+            const selected = _sfSelected.has(key);
             const rowBg = selected ? 'rgba(0,176,255,.14)' : (idx % 2 === 1 ? 'var(--input-bg)' : 'transparent');
-            // 파렛트 분할로 code+round+color까지 똑같은 행이 2개 이상이면 이 행 번호 없이는
-            // 항상 첫 번째 행만 열렸다(버그 수정, 2026-11-05).
-            const _srow = d.source === 'stock' ? (d._sheetRow || '') : '';
-            const clickHandler = _sfSelectMode ? `_sfToggleItem('${key.replace(/'/g,"\\'")}')` : `openItemEdit('${_sc}','${_sr}','${_scl}',${_srow || 'null'})`;
+            const clickHandler = `_sfToggleItem('${key.replace(/'/g,"\\'")}')`;
             return `<div onclick="${clickHandler}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
-                ${_sfSelectMode ? `<input type="checkbox" ${selected ? 'checked' : ''} style="width:16px;height:16px;flex-shrink:0;pointer-events:none;">` : ''}
                 <div style="width:50px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
                     <span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:${sc}22;color:${sc};white-space:nowrap;">${d.status||'-'}</span>
                     <span style="font-size:9.5px;font-weight:700;color:${_pv?'#A855F7':'var(--label)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50px;">${_pv||'—'}</span>
