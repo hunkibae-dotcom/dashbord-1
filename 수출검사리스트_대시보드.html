@@ -5675,10 +5675,17 @@ function _rpRetryPendingPhotoUploads() {
     });
   });
 }
+// 체크/철물/작성완료/제외도 사진과 같은 이유로 — 서버에 반영됐는지 확인 못 받은
+// 채(_rpDirtyMetaKeys에 남은 채) 끊긴 게 있으면 재시도한다. 실패 배너의 "재시도"
+// 버튼을 직접 누르지 않고 지나쳐도, 다음에 화면을 다시 보거나 보고서를 열 때 알아서
+// 한 번 더 시도된다.
+function _rpRetryDirtyMeta() {
+  Array.from(_rpDirtyMetaKeys).forEach(key => _rpSyncMetaToServer(key));
+}
 // 화면이 다시 보일 때(앱을 백그라운드에 뒀다가 돌아왔을 때 포함)마다 한 번씩 돌려서,
-// 그 사이 끊겼을 수 있는 업로드를 바로바로 복구한다.
+// 그 사이 끊겼을 수 있는 업로드/저장을 바로바로 복구한다.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') _rpRetryPendingPhotoUploads();
+  if (document.visibilityState === 'visible') { _rpRetryPendingPhotoUploads(); _rpRetryDirtyMeta(); }
 });
 
 function openReportModal() {
@@ -5700,6 +5707,7 @@ function openReportModal() {
     if (overlay) overlay.style.display = 'none';
     _rpFetchSharedReportData();
     _rpRetryPendingPhotoUploads();
+    _rpRetryDirtyMeta();
   }));
   _armBackTrap();
 }
