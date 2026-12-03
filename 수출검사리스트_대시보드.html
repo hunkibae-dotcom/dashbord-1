@@ -4197,81 +4197,92 @@ let _tblBulkStatus = null; // null = 변경 안 함("진행중" 탭에서 고른
 let _tblBulkMigrateTarget = null;
 let _tblBulkTargetKeys = []; // "수정"을 누른 시점의 선택 목록(모달은 이걸 기준으로 동작)
 
-function toggleTblMultiSelect() {
-  if (_tblMultiSelectMode) {
-    _tblMultiSelectMode = false; // "선택취소" — 그냥 선택 모드만 끝내고 선택은 비운다
-    _tblSelectedKeys = new Set();
-  } else {
-    _tblMultiSelectMode = true;
-    _tblSelectedKeys = new Set();
-  }
-  _updateTblMultiBtn();
-  renderTable(displayedRows || []);
-}
-// "수정" 버튼 — 그 시점에 체크된 품목들을 대상으로 일괄수정 모달을 연다. 아무것도
-// 선택 안 한 채로 눌러도(또는 선택 모드에 들어가지도 않은 채로 눌러도) 바로
-// 알려주고 끝낸다(포장강화 pkgOpenBulkModal과 동일한 가드).
+// "수정" 버튼 — 그 시점에 선택된 품목을 대상으로 연다. 정확히 1개만 선택했으면
+// 사진·CBM·블로킹까지 다루는 기존 단일 품목 상세창(openMItemDetail)을, 2개 이상
+// 선택했으면 지금처럼 일괄수정 모달을 연다(요청, 2026-12-04). 아무것도 선택 안
+// 했으면 안내만 하고 끝낸다(포장강화 pkgOpenBulkModal과 동일한 가드).
 function tblOpenBulkEditFromSelection() {
   if (_tblSelectedKeys.size === 0) {
     alert('먼저 품목을 하나 이상 선택해주세요.');
     return;
   }
+  if (_tblSelectedKeys.size === 1) {
+    const onlyKey = Array.from(_tblSelectedKeys)[0];
+    const item = window._mItemByMiKey && window._mItemByMiKey[onlyKey];
+    if (!item) { alert('선택한 품목을 화면에서 찾을 수 없습니다 — 페이지를 넘기면서 빠졌을 수 있어요. 다시 선택해주세요.'); return; }
+    if (!window._mItemMap) window._mItemMap = {};
+    window._mItemMap['__tmp_tbl_edit__'] = item;
+    openMItemDetail('__tmp_tbl_edit__');
+    return;
+  }
   _tblBulkTargetKeys = Array.from(_tblSelectedKeys);
-  _tblMultiSelectMode = false;
   _tblSelectedKeys = new Set();
+  _tblLastClickedKey = null;
   _updateTblMultiBtn();
   renderTable(displayedRows || []);
   openTblBulkEditModal();
 }
+// 선택 개수에 따라 "전체선택"/"전체해제" 버튼 라벨을 맞춘다(지금 필터링된 전체
+// displayedRows 기준으로 "전부 선택됐는지" 판단 — 페이지네이션과 무관).
 function _updateTblMultiBtn() {
-  const btn = document.getElementById('tblMultiBtn');
-  if (btn) {
-    if (_tblMultiSelectMode) {
-      btn.innerHTML = `<i class="fa-solid fa-xmark"></i> 선택취소${_tblSelectedKeys.size ? ' (' + _tblSelectedKeys.size + ')' : ''}`;
-      btn.style.background = '#6D5CE8';
-      btn.style.color = '#fff';
-      btn.style.borderColor = '#6D5CE8';
-    } else {
-      btn.innerHTML = `<i class="fa-solid fa-list-check"></i> 선택`;
-      btn.style.background = '#f8fafc';
-      btn.style.color = '';
-      btn.style.borderColor = '';
+  const btn = document.getElementById('tblSelectAllBtn');
+  if (!btn) return;
+  const allKeys = (displayedRows || []).map(d => _miKey(d));
+  const allSelected = allKeys.length > 0 && allKeys.every(k => _tblSelectedKeys.has(k));
+  btn.innerHTML = allSelected
+    ? `<i class="fa-solid fa-square-check"></i> 전체해제${_tblSelectedKeys.size ? ' (' + _tblSelectedKeys.size + ')' : ''}`
+    : `<i class="fa-regular fa-square"></i> 전체선택${_tblSelectedKeys.size ? ' (' + _tblSelectedKeys.size + ')' : ''}`;
+  btn.style.background = allSelected ? '#6D5CE8' : '#f8fafc';
+  btn.style.color = allSelected ? '#fff' : '';
+  btn.style.borderColor = allSelected ? '#6D5CE8' : '';
+}
+// "전체선택" 버튼 — 지금 필터 조건에 맞는 전체(여러 페이지에 걸쳐있어도 전부, 지금
+// 보이는 페이지만이 아니라)를 대상으로 한다(요청, 2026-12-04). 이미 전부 선택된
+// 상태면 다시 눌렀을 때 전체 해제.
+function _tblToggleSelectAll() {
+  const allKeys = (displayedRows || []).map(d => _miKey(d));
+  const allSelected = allKeys.length > 0 && allKeys.every(k => _tblSelectedKeys.has(k));
+  if (allSelected) _tblSelectedKeys.clear();
+  else allKeys.forEach(k => _tblSelectedKeys.add(k));
+  _tblLastClickedKey = null;
+  _updateTblMultiBtn();
+  renderTable(displayedRows || []);
+}
+// 행 하나의 배경/클래스만 직접 바꾼다(체크 하나 바뀔 때마다 수백~수천 행짜리 표
+// 전체를 다시 그리면 느려짐).
+function _tblApplyRowSelectedStyle(row, selected) {
+  if (!row) return;
+  row.classList.toggle('tbl-row-selected', selected);
+  row.style.background = selected ? 'rgba(37,99,235,.08)' : '';
+}
+// 행 클릭 = 선택 토글(엑셀 셀 선택 방식, 요청 2026-12-04). PC 웹에서 Shift를 누른 채
+// 클릭하면(모바일은 Shift 키 자체가 없어 해당 없음) 직전 클릭한 행부터 지금 클릭한
+// 행까지, 화면에 지금 그려진 순서 기준으로 전부 선택한다(엑셀 범위선택과 동일).
+function _tblToggleRowSelect(key, ev) {
+  const wantRange = ev && ev.shiftKey && !isMobile() && _tblLastClickedKey && _tblLastClickedKey !== key;
+  if (wantRange) {
+    const rows = Array.from(document.querySelectorAll('#tableBody tr.tbl-row[data-tbl-key]'));
+    const keys = rows.map(r => r.getAttribute('data-tbl-key'));
+    const fromIdx = keys.indexOf(_tblLastClickedKey);
+    const toIdx = keys.indexOf(key);
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const lo = Math.min(fromIdx, toIdx), hi = Math.max(fromIdx, toIdx);
+      for (let i = lo; i <= hi; i++) {
+        _tblSelectedKeys.add(keys[i]);
+        _tblApplyRowSelectedStyle(rows[i], true);
+      }
+      _tblLastClickedKey = key;
+      _updateTblMultiBtn();
+      return;
     }
   }
-  // 포장강화 수출포장 관리현황과 같은 패턴 — 선택 모드일 때만 "#" 자리에 전체선택
-  // 체크박스가 보인다(평소엔 그냥 행 번호).
-  const hcell = document.getElementById('tblSelectHeaderCell');
-  if (hcell) {
-    hcell.innerHTML = _tblMultiSelectMode
-      ? `<input type="checkbox" id="tblSelectAllChk" onchange="_tblToggleSelectAll(this.checked)" style="width:16px;height:16px;cursor:pointer;accent-color:#6D5CE8;">`
-      : '#';
-  }
-}
-// 지금 화면(현재 페이지)에 보이는 품목만 전체선택/전체해제한다 — 포장강화의
-// pkgToggleSelectAll과 동일한 범위(페이지네이션이 있어 전체 데이터가 아니라 보이는
-// 행 기준). _tblToggleRowSelect를 그대로 재사용해서 배경색/Set/버튼 라벨이 한 번에 맞게.
-function _tblToggleSelectAll(checked) {
-  document.querySelectorAll('tr.tbl-row[data-tbl-key]').forEach(tr => {
-    const key = tr.getAttribute('data-tbl-key');
-    if (!key) return;
-    const isSel = _tblSelectedKeys.has(key);
-    if (isSel !== checked) _tblToggleRowSelect(key);
-  });
-}
-// 체크 하나 바뀔 때마다 수백~수천 행짜리 표 전체를 다시 그리면 느려지므로, 그 행
-// 하나의 배경/체크 상태만 직접 바꾼다.
-function _tblToggleRowSelect(key) {
   if (_tblSelectedKeys.has(key)) _tblSelectedKeys.delete(key);
   else _tblSelectedKeys.add(key);
+  _tblLastClickedKey = key;
   _updateTblMultiBtn();
   let row = null;
   try { row = document.querySelector('[data-tbl-key="' + CSS.escape(key) + '"]'); } catch (e) {}
-  if (!row) return;
-  const selected = _tblSelectedKeys.has(key);
-  row.classList.toggle('tbl-row-selected', selected);
-  row.style.background = selected ? '#F5F3FF' : '';
-  const box = row.querySelector('.tbl-select-box');
-  if (box) box.checked = selected;
+  _tblApplyRowSelectedStyle(row, _tblSelectedKeys.has(key));
 }
 
 // 일괄수정 모달 "복사" — 선택한 품목의 건명/단품코드/색상/수량을 표처럼 복사한다
