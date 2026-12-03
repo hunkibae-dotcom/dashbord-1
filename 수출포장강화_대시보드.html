@@ -1402,6 +1402,57 @@
                     <span class="h-1.5 w-1.5 rounded-full animate-pulse" style="background:#10b981;display:inline-block;"></span> 누적 가동 수율: <span id="packagingRateAvg" class="font-bold" style="color:#10b981;">100%</span>
                 </div>
             </div>
+            </div>
+
+            <!-- "추가" 모드 — 제품검색의 품목 리스트 자리를 그대로 신규 등록 폼으로 바꾼다
+                 (요청, 2026-12-04). 품질검사 대시보드엔 이미 있던 "신규등록" 같은 기능이
+                 포장강화엔 없어서 새로 만든다 — 공통정보(건명/납기일/상차일) + 품목행
+                 반복(품목구분/단품코드/색상/수량/제품종류/PE폼유형), 여러 행 붙여넣기,
+                 단품코드 자동완성 지원. -->
+            <div id="pkgAddPanel" style="display:none;padding:0 20px 16px;">
+                <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">수주분류 파일 업데이트가 아니라 직접 입력하는 품목입니다. 한 건명 아래 품목이 여러 개면 줄을 늘려 한 번에 등록할 수 있습니다.</div>
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;margin-bottom:12px;">
+                    <div style="font-size:10.5px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">이 건 공통 정보</div>
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+                        <div>
+                            <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin-bottom:6px;">건명</div>
+                            <input type="text" id="pkgMrBuild" oninput="this.value=this.value.toUpperCase();" placeholder="예: FAM-200/26" style="width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                        </div>
+                        <div>
+                            <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin-bottom:6px;">납기일 <span style="font-weight:400;text-transform:none;">· 비우면 빈칸</span></div>
+                            <input type="date" id="pkgMrDue" style="width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                        </div>
+                        <div>
+                            <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin-bottom:6px;">상차일 <span style="font-weight:400;text-transform:none;">· 비우면 "미정"</span></div>
+                            <input type="date" id="pkgMrShip" style="width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#334155;background:#fff;outline:none;box-sizing:border-box;">
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                        <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;">품목 목록</div>
+                        <span id="pkgMrItemCountLabel" style="font-size:11px;font-weight:700;color:#94a3b8;">1개 품목</span>
+                    </div>
+                    <div id="pkgMrHeaderRow" style="display:grid;grid-template-columns:1.1fr 1fr 0.7fr 0.6fr 0.9fr 0.9fr 24px;gap:6px;padding:0 4px;margin-bottom:4px;">
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">품목구분</span>
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">단품코드</span>
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">색상</span>
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">수량</span>
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">제품종류</span>
+                        <span style="font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;">PE폼유형</span>
+                        <span></span>
+                    </div>
+                    <div id="pkgMrItemRows" style="display:flex;flex-direction:column;gap:6px;"></div>
+                    <datalist id="pkgPcatDatalist"></datalist>
+                    <button onclick="_pkgMrAddRow()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:2px dashed #cbd5e1;color:#64748b;font-weight:700;font-size:12.5px;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+                        <i class="fa-solid fa-plus"></i>품목 추가
+                    </button>
+                </div>
+                <div id="pkgMrFeedback" style="font-size:12px;font-weight:600;text-align:center;min-height:16px;margin-bottom:8px;"></div>
+                <button onclick="_pkgMrSubmit()" id="pkgMrSubmitBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#6D5CE8;color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+                    <i class="fa-solid fa-check"></i><span id="pkgMrSubmitLabel">신규 등록 (1건)</span>
+                </button>
+            </div>
         </div>
 
         <div id="productDetailBackdrop" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-300" onclick="exitProductDetailView()"></div>
