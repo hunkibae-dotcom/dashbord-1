@@ -5655,12 +5655,12 @@
             _pkgRenderQuickEditPopup(btn, itemsHtml, 130);
         }
 
-        // "삭제" — 기존 다중선택(_pkgMultiSelectMode/_pkgSelectedKeys)으로 체크한 품목을
-        // 바로 지운다. 일괄수정 모달 안의 pkgBulkDelete와 같은 GAS action:
-        // 'pkgDeleteItemsBatch' 호출을 모달 없이 바로 수행하는 버전.
+        // "삭제" — 선택(_pkgSelectedKeys)된 품목을 바로 지운다. 일괄수정 모달 안의
+        // pkgBulkDelete와 같은 GAS action:'pkgDeleteItemsBatch' 호출을 모달 없이 바로
+        // 수행하는 버전.
         async function _pkgBulkDeleteFromSearch() {
-            if (!_pkgMultiSelectMode || _pkgSelectedKeys.size === 0) {
-                alert('먼저 "선택" 버튼으로 삭제할 품목을 체크해주세요.');
+            if (_pkgSelectedKeys.size === 0) {
+                alert('먼저 삭제할 품목을 선택해주세요.');
                 return;
             }
             const items = Array.from(_pkgSelectedKeys).map(k => window._pkgRowMap && window._pkgRowMap[k]).filter(Boolean);
@@ -5674,7 +5674,7 @@
                 }).then(r => r.json());
                 if (_pkgIsGasError(res)) throw new Error((res && res.message) || '삭제 중 오류가 발생했습니다.');
                 alert(`삭제 완료 ${res.deletedCount || items.length}건`);
-                pkgExitMultiSelectMode();
+                _pkgSelectedKeys.clear();
                 syncWithGoogleSheets(false);
             } catch (e) {
                 alert('삭제 실패: ' + (e.message || e));
