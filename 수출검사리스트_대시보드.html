@@ -3875,6 +3875,147 @@ function _tblQuickEditItemHtml(label, dotColor, isCurrent, onclickJs) {
   </div>`;
 }
 
+// ── 제품검색 표 툴바 정리 — 사업장/시트 드롭다운 + 삭제/추가(요청, 2026-12-04) ──────
+// 기존에 만들어둔 "검사상태/블로킹 바로 수정" 팝업 엔진(_tblRenderQuickEditPopup/
+// _tblQuickEditItemHtml/_tblCloseQuickEdit)을 그대로 재사용한다.
+function _qsToggleFactoryMenu(btn, ev) {
+  if (ev) ev.stopPropagation();
+  const opts = [['all', '전체'], ['cj1', '1공장'], ['cj2', '2공장']];
+  const itemsHtml = opts.map(([v, label]) => _tblQuickEditItemHtml(
+    label, '#6D5CE8', factoryTab === v, `setFactoryTab('${v}');_tblCloseQuickEdit();`
+  )).join('');
+  _tblRenderQuickEditPopup(btn, itemsHtml, 120);
+}
+function _qsToggleSourceMenu(btn, ev) {
+  if (ev) ev.stopPropagation();
+  const opts = [['all', '전체'], ['active', '검사항목'], ['archive', '출고항목']];
+  const itemsHtml = opts.map(([v, label]) => _tblQuickEditItemHtml(
+    label, '#6D5CE8', sourceTab === v, `setSourceTab('${v}');_tblCloseQuickEdit();`
+  )).join('');
+  _tblRenderQuickEditPopup(btn, itemsHtml, 120);
+}
+
+// "삭제" — 기존 다중선택(_tblMultiSelectMode/_tblSelectedKeys)으로 체크한 품목을 바로
+// 지운다. 일괄수정 모달 안의 _tblBulkDelete(L4368)와 같은 GAS action:'deleteItem'
+// 호출을 모달 없이 바로 수행하는 버전.
+async function _tblBulkDeleteFromSearch() {
+  if (!_tblMultiSelectMode || _tblSelectedKeys.size === 0) {
+    alert('먼저 "선택" 버튼으로 삭제할 품목을 체크해주세요.');
+    return;
+  }
+  const items = Array.from(_tblSelectedKeys).map(k => window._mItemByMiKey && window._mItemByMiKey[k]).filter(Boolean);
+  if (!items.length) { alert('선택된 품목을 찾을 수 없습니다.'); return; }
+  if (!confirm(`선택하신 ${items.length}개의 항목을 삭제하시겠습니까?`)) return;
+
+  let okCount = 0, failCount = 0;
+  await Promise.all(items.map(async item => {
+    const url = _gasUrlForFactory(item.공장);
+    if (!url) { failCount++; return; }
+    try {
+      const qs = new URLSearchParams({ action: 'deleteItem', round: item.건명 || '', code: item.단품코드 || '', color: item.색상 || '', qty: item.수량 || '' });
+      const res = await fetch(url + '?' + qs.toString(), { signal: AbortSignal.timeout(15000) });
+      const json = await res.json().catch(() => null);
+      if (json && json.status === 'success') okCount++; else failCount++;
+    } catch (e) { failCount++; }
+  }));
+
+  alert(`삭제 완료 ${okCount}건` + (failCount ? `, 실패 ${failCount}건` : ''));
+  _tblMultiSelectMode = false;
+  _tblSelectedKeys.clear();
+  _updateTblMultiBtn();
+  loadData(true);
+}
+
+// "추가" — 신규 품목을 제품검색 화면 안에서 바로 등록한다(원래 "신규품목확인" 모달의
+// 신규등록 탭이었던 걸 이전함, 요청 2026-12-04). 누르면 버튼이 취소(X)로 바뀌고 품목
+// 리스트 자리가 입력 폼(qsAddPanel)으로 바뀐다 — 다시 누르면 누르기 "직전"의 필터/
+// 검색/정렬/페이지/다중선택 상태를 정확히 복원한다(검색·필터링 도중 눌렀을 수도
+// 있으므로).
+let _qsAddMode = false;
+let _qsFilterSnapshot = null;
+function _qsSnapshotFilters() {
+  return {
+    fRound: document.getElementById('fRound').value,
+    fCode: document.getElementById('fCode').value,
+    fColor: document.getElementById('fColor').value,
+    fPacker: document.getElementById('fPacker').value,
+    qcDateField: _qcDateField,
+    qStart: document.getElementById('qStartDateFilter').value,
+    qEnd: document.getElementById('qEndDateFilter').value,
+    pieFilter: pieFilter ? Object.assign({}, pieFilter) : null,
+    ddayUrgencyFilter: ddayUrgencyFilter ? Object.assign({}, ddayUrgencyFilter) : null,
+    qualityFilter: qualityFilter ? Object.assign({}, qualityFilter) : null,
+    tblExactDateFilter: _tblExactDateFilter ? { dates: new Set(_tblExactDateFilter.dates), field: _tblExactDateFilter.field } : null,
+    colInspectFilters: new Set(colInspectFilters),
+    colInspectSpecialFilter: colInspectSpecialFilter,
+    blockingColFilters: new Set(blockingColFilters),
+    factoryTab: factoryTab,
+    sourceTab: sourceTab,
+    tableSortKey: tableSortKey,
+    tableSortDir: tableSortDir,
+    tblPage: _tblPage,
+    tblMultiSelectMode: _tblMultiSelectMode,
+    tblSelectedKeys: new Set(_tblSelectedKeys)
+  };
+}
+function _qsRestoreFilters(snap) {
+  if (!snap) return;
+  document.getElementById('fRound').value = snap.fRound;
+  document.getElementById('fCode').value = snap.fCode;
+  document.getElementById('fColor').value = snap.fColor;
+  document.getElementById('fPacker').value = snap.fPacker;
+  _qcDateField = snap.qcDateField;
+  ['qdfDue', 'qdfPack', 'qdfInspect'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) { b.style.background = 'transparent'; b.style.color = '#64748b'; }
+  });
+  if (_qcDateField) {
+    const map = { 납기일: 'qdfDue', 포장일: 'qdfPack', 검사일: 'qdfInspect' };
+    const active = document.getElementById(map[_qcDateField]);
+    if (active) { active.style.background = '#6D5CE8'; active.style.color = '#fff'; }
+  }
+  document.getElementById('qStartDateFilter').value = snap.qStart;
+  document.getElementById('qEndDateFilter').value = snap.qEnd;
+  pieFilter = snap.pieFilter;
+  ddayUrgencyFilter = snap.ddayUrgencyFilter;
+  qualityFilter = snap.qualityFilter;
+  _tblExactDateFilter = snap.tblExactDateFilter;
+  colInspectFilters = snap.colInspectFilters;
+  colInspectSpecialFilter = snap.colInspectSpecialFilter;
+  blockingColFilters = snap.blockingColFilters;
+  factoryTab = snap.factoryTab;
+  sourceTab = snap.sourceTab;
+  tableSortKey = snap.tableSortKey;
+  tableSortDir = snap.tableSortDir;
+  _tblPage = snap.tblPage;
+  _tblMultiSelectMode = snap.tblMultiSelectMode;
+  _tblSelectedKeys = snap.tblSelectedKeys;
+  _qsUpdateFactoryDropdownLabel();
+  _qsUpdateSourceDropdownLabel();
+  _updateTblMultiBtn();
+  applyFilters();
+}
+function _qsToggleAddMode() {
+  const btn = document.getElementById('qsAddToggleBtn');
+  const browseArea = document.getElementById('qsBrowseArea');
+  const addPanel = document.getElementById('qsAddPanel');
+  if (!_qsAddMode) {
+    _qsFilterSnapshot = _qsSnapshotFilters();
+    _qsAddMode = true;
+    if (browseArea) browseArea.style.display = 'none';
+    if (addPanel) addPanel.style.display = '';
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-xmark"></i> 취소'; btn.style.color = '#dc2626'; }
+    qcMrResetForm();
+  } else {
+    _qsAddMode = false;
+    if (addPanel) addPanel.style.display = 'none';
+    if (browseArea) browseArea.style.display = '';
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-plus"></i> 추가'; btn.style.color = ''; }
+    _qsRestoreFilters(_qsFilterSnapshot);
+    _qsFilterSnapshot = null;
+  }
+}
+
 function _tblOpenQuickEditInspect(miKey, cellEl, ev) {
   if (ev) ev.stopPropagation();
   const d = window._mItemByMiKey ? window._mItemByMiKey[miKey] : null;
