@@ -4177,6 +4177,12 @@
             try {
                 _pendingFilterActive = false; // 정상 필터 경로가 한 번이라도 돌면 포장대기 특수 보기는 해제
                 _pkgCurrentPage = 0; // 필터가 바뀌면 결과 자체가 달라지므로 1페이지로 되돌린다.
+                // 선택 키('pkg_N')는 "필터링된 목록 안 절대 인덱스"라서, 필터가 바뀌어
+                // 목록 자체가 달라지면 같은 키가 전혀 다른 품목을 가리키게 될 수 있다 —
+                // 필터가 바뀔 때마다 선택을 비운다(요청, 2026-12-04 기능의 안전장치).
+                // "추가" 모드 취소 시 직전 선택을 되돌리는 _pkgRestoreFilters는 이 함수
+                // 호출 뒤에 _pkgSelectedKeys를 다시 채우는 순서로 동작해 영향받지 않는다.
+                _pkgSelectedKeys.clear();
                 _updateCardRoundFilterChip();
                 const roundQuery = _normSearchText(document.getElementById('roundFilter')?.value || '').toLowerCase();
                 const productCodeQuery = _normSearchText(document.getElementById('productCodeFilter')?.value || '').toLowerCase();
