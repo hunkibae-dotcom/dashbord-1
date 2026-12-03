@@ -7955,6 +7955,7 @@
             });
             const _srcActiveBtn = document.getElementById('srcActive');
             if (_srcActiveBtn) _srcActiveBtn.classList.add('active');
+            _pkgUpdateSourceDropdownLabel();
             autoAdjustDateFilters(true); // "초기화" 버튼 — 강제로 전체 기간으로
             applyFilters();
         }
@@ -8258,6 +8259,7 @@
             });
             const srcBtnId = { all: 'srcAll', active: 'srcActive', stock: 'srcStock' }[sourceKey] || 'srcAll';
             document.getElementById(srcBtnId)?.classList.add('active');
+            _pkgUpdateSourceDropdownLabel();
             state.filteredData = pool.slice();
             sortData();
             switchToGeneralDashboardView();
