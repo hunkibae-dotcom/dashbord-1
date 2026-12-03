@@ -3895,12 +3895,12 @@ function _qsToggleSourceMenu(btn, ev) {
   _tblRenderQuickEditPopup(btn, itemsHtml, 120);
 }
 
-// "삭제" — 기존 다중선택(_tblMultiSelectMode/_tblSelectedKeys)으로 체크한 품목을 바로
-// 지운다. 일괄수정 모달 안의 _tblBulkDelete(L4368)와 같은 GAS action:'deleteItem'
-// 호출을 모달 없이 바로 수행하는 버전.
+// "삭제" — 행을 클릭해 선택해둔(_tblSelectedKeys) 품목들을 바로 지운다. 일괄수정
+// 모달 안의 _tblBulkDelete(L4368)와 같은 GAS action:'deleteItem' 호출을 모달 없이
+// 바로 수행하는 버전.
 async function _tblBulkDeleteFromSearch() {
-  if (!_tblMultiSelectMode || _tblSelectedKeys.size === 0) {
-    alert('먼저 "선택" 버튼으로 삭제할 품목을 체크해주세요.');
+  if (_tblSelectedKeys.size === 0) {
+    alert('먼저 삭제할 품목을 행을 눌러 선택해주세요.');
     return;
   }
   const items = Array.from(_tblSelectedKeys).map(k => window._mItemByMiKey && window._mItemByMiKey[k]).filter(Boolean);
