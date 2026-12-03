@@ -7916,7 +7916,7 @@
         });
 
         function resetFilters() {
-            if (typeof pkgExitMultiSelectMode === 'function') pkgExitMultiSelectMode();
+            _pkgSelectedKeys.clear();
             cardRoundFilter = null;
             const _clr = id => { const el = document.getElementById(id); if (el) el.value = ''; };
             _clr('roundFilter'); _clr('productCodeFilter'); _clr('colorFilter'); _clr('palletFilter'); _clr('noteFilter');
@@ -12257,7 +12257,7 @@
                 fb.textContent = '✓ 적용 완료되었습니다.'; fb.style.color = '#16a34a';
                 setTimeout(() => {
                     pkgCloseBulkModal();
-                    pkgExitMultiSelectMode();
+                    _pkgSelectedKeys.clear();
                     if (_pkgBulkMigrated) {
                         // 입고/출고/피킹으로 시트 간 실제 이동이 있었으면(단일수정의
                         // migrationResult와 같은 이유) 전체 재동기화로 정확하게 맞춘다.
