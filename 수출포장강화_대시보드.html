@@ -7872,11 +7872,15 @@
             { const _pkgOv = document.getElementById('pkgInitLoadingOverlay'); if (_pkgOv) _pkgOv.style.display = 'none'; }
         }
 
-        // 카드에서 바로 조회할 때 "카테고리(전체/입고현황/실재고/적재/출고)를 먼저
-        // 선택하세요" 빈 화면이 뜨지 않도록, 소스 필터가 하나도 안 골라진 초기 상태면
-        // "전체"를 대신 선택해준다.
+        // 달력/수출일정 카드4 건명피커처럼 "건명+날짜(+상태)" 조합키(cardRoundFilter)로
+        // 정확히 좁혀서 조회하는 곳에서 쓴다. 전엔 소스 필터(탭)가 이미 뭔가 골라져 있으면
+        // 그대로 뒀는데, applyFilters()의 matchesSource가 그 탭 기준(예: "수출현황"=
+        // 아직 출고 안 된 것만)으로 한 번 더 걸러버려서, 달력에서 상태를 "출고"로 맞춰
+        // 조회해도 탭이 그대로 "수출현황"이면 결과가 0건으로 보이는 문제가 있었다(요청,
+        // 2026-12-04: "조회결과는 항상 세팅에 맞게 조회되어야해... 2번 작업을 해야하는
+        // 상황이생겨"). cardRoundFilter 자체가 이미 정확한 조건이므로, 탭은 무조건
+        // "전체"로 강제 전환해 탭에 의한 추가 제외가 안 생기게 한다.
         function _ensureSourceFilterSelected() {
-            if (_activeSourceFilter) return;
             _activeSourceFilter = 'all';
             ['srcAll', 'srcActive', 'srcStock', 'srcPallet', 'srcShipped'].forEach(id => {
                 const btn = document.getElementById(id);
