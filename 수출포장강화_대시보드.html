@@ -14774,6 +14774,36 @@
             document.getElementById('pkgDetailFeedback').textContent = '';
             document.getElementById('pkgItemDetailModal').style.display = 'flex';
         }
+        // 건명 인라인 수정 토글(요청, 2026-12-04) — 연필 아이콘 클릭 시 입력칸으로
+        // 바뀌고, 다시 누르면(체크 아이콘) 입력값을 _pkgRoundEditValue에 반영하고
+        // 보기모드로 돌아간다. 실제 서버 저장은 savePkgItemDetail()의 "저장" 클릭
+        // 시에만 일어난다(다른 칸들과 동일하게 — 수정 중엔 아무것도 전송 안 함).
+        // forceCancel=true면 입력값을 버리고 기존 값 그대로 보기모드로 복귀(Esc).
+        function _pkgToggleRoundEdit(forceCancel) {
+            const labelEl = document.getElementById('pkgRoundLabel');
+            const inputEl = document.getElementById('pkgRoundEditInput');
+            const btnEl = document.getElementById('pkgRoundEditBtn');
+            const editing = inputEl.style.display !== 'none';
+            if (editing) {
+                if (!forceCancel) {
+                    const v = (inputEl.value || '').trim();
+                    if (v) _pkgRoundEditValue = v;
+                }
+                labelEl.textContent = _pkgRoundEditValue || '—';
+                labelEl.style.display = '';
+                inputEl.style.display = 'none';
+                btnEl.innerHTML = '<i class="fa-solid fa-pen"></i>';
+                btnEl.title = '건명 수정';
+            } else {
+                inputEl.value = _pkgRoundEditValue;
+                labelEl.style.display = 'none';
+                inputEl.style.display = '';
+                inputEl.focus();
+                inputEl.select();
+                btnEl.innerHTML = '<i class="fa-solid fa-check"></i>';
+                btnEl.title = '확인';
+            }
+        }
         function _pkgParseDefectPhotos(cell) {
             const s = (cell || '').toString().trim();
             if (!s || s.charAt(0) !== '[') return [];
