@@ -3831,9 +3831,12 @@ function renderTable(data) {
     window._mItemMap[mik] = d;
     window._mItemByMiKey[miKey] = d;
     const attrKey = miKey.replace(/"/g, '&quot;');
-    const rowClick = `_tblToggleRowSelect('${miKey.replace(/'/g, "\\'")}', event)`;
+    // 클릭 토글/Shift 범위선택뿐 아니라 "누른 채 위아래로 드래그"하면 지나간 행이 전부
+    // 추가 선택되게 한다(요청, 2026-12-05) — onclick 대신 mousedown으로 시작해서
+    // document 레벨 mousemove/mouseup으로 드래그 여부까지 같이 판단한다(_tblRowMouseDown).
+    const rowMouseDown = `_tblRowMouseDown('${miKey.replace(/'/g, "\\'")}', event)`;
     const firstCell = `<td class="py-2.5 pr-3 text-slate-400">${(_tblPage - 1) * TBL_PAGE_SIZE + i + 1}</td>`;
-    return `<tr class="tbl-row${isSelected ? ' tbl-row-selected' : ''}" data-tbl-key="${attrKey}" onclick="${rowClick}" style="cursor:pointer;${rowBg}">
+    return `<tr class="tbl-row${isSelected ? ' tbl-row-selected' : ''}" data-tbl-key="${attrKey}" onmousedown="${rowMouseDown}" style="cursor:pointer;${rowBg}">
       ${firstCell}
       <td class="py-2.5 pr-3">
         <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${factoryBadgeCls}">${d.공장명}</span>
