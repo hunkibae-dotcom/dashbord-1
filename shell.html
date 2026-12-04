@@ -7602,12 +7602,12 @@
                 fetch(GAS_URL, { method:'POST', body: JSON.stringify({ action:'updateProductPeType', code:_ieCode, peType:newPeType }), signal: AbortSignal.timeout(20000) }).then(r => r.json())
             );
         }
-        if (!tasks.length && !peChanged) {
+        if (!tasks.length && !peChanged && !roundChanged) {
             if (fb) { fb.textContent = '변경사항이 없습니다.'; fb.style.color = 'var(--text-sub)'; }
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장'; }
             return;
         }
-        if (!tasks.length) {
+        if (!tasks.length && !roundChanged) {
             if (fb) { fb.textContent = '저장되었습니다.'; fb.style.color = '#00E676'; }
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장'; }
             return;
