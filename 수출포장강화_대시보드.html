@@ -15201,7 +15201,8 @@
                 _pkgSetPeType(_pkgCode, newPeType, newPeSpec);
                 _pkgAddPeSpecHistory(newPeType, newPeSpec); // 다음에 같은 유형 고를 때 추천으로 뜨게 누적
             }
-            if (!tasks.length && !migrationPromise && !shipDatePromise && !peChanged) {
+            const roundChanged = newRound && newRound !== _pkgRound;
+            if (!tasks.length && !migrationPromise && !shipDatePromise && !peChanged && !roundChanged) {
                 fb.textContent = '변경사항이 없습니다.'; fb.style.color = '#64748b';
                 return;
             }
@@ -15284,6 +15285,14 @@
                     [state.data, state.filteredData].forEach(arr => { if (!arr) return; arr.forEach(it => {
                         if (_pkgMatch(it)) it.pallet = changed.pallet;
                     }); });
+                }
+                // 건명 변경은 반드시 맨 마지막에 한다 — 위의 모든 요청이 code+"원래 건명"+
+                // color로 행을 찾아 매칭하므로(_pkgMatch도 동일), 건명을 먼저 바꾸면 뒤이은
+                // 매칭이 전부 실패한다(요청, 2026-12-04).
+                if (roundChanged) {
+                    const roundRes = await _pkgFetchChecked(gasUrl + '?' + new URLSearchParams({ action:'updateRound', code:_pkgCode, round:_pkgRound, color:_pkgColor, newRound:newRound }), '건명 저장');
+                    [state.data, state.filteredData].forEach(arr => { if (!arr) return; arr.forEach(it => { if (_pkgMatch(it)) it.round = newRound; }); });
+                    _pkgRound = newRound;
                 }
                 let okMsg = '✓ 저장되었습니다.';
                 if (migrationResult) {
