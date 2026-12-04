@@ -7961,8 +7961,11 @@
                 const btn = document.getElementById(id);
                 if (btn) { btn.style.background = 'transparent'; btn.style.color = '#64748b'; }
             });
-            sortConfig.key = 'regDate';
-            sortConfig.direction = 'desc';
+            // 정렬도 "초기화"의 기본값(상차일 오름차순 최우선·납기일 보조)으로
+            // 되돌린다(요청, 2026-12-04) — 초기화는 항상 "수출현황" 탭(아래에서
+            // _activeSourceFilter='active'로 고정)으로 가므로 오름차순 고정.
+            sortConfig.key = 'date';
+            sortConfig.direction = 'asc';
             updateSortHeaders();
             // 상태 드롭다운 초기화
             toggleStatusFilter('전체');
