@@ -10476,26 +10476,33 @@
             const row = el && el.closest ? el.closest('[data-pkg-key]') : null;
             return row ? row.getAttribute('data-pkg-key') : null;
         }
-        function _pkgExtendRangeSelection(anchorKey, targetKey) {
+        // mode: 'add'(선택 추가) | 'remove'(선택 해제) — 드래그 시작 지점(anchor)이
+        // 그 순간 이미 선택돼 있었는지로 정한다(요청, 2026-12-05: "선택되있는 부분
+        // 누른상태에서 드래그 시 취소도 되어야해" — 엑셀의 드래그 선택/해제와 동일).
+        function _pkgExtendRangeSelection(anchorKey, targetKey, mode) {
             const a = parseInt(anchorKey.split('_')[1], 10);
             const b = parseInt(targetKey.split('_')[1], 10);
             if (isNaN(a) || isNaN(b)) return false;
             const lo = Math.min(a, b), hi = Math.max(a, b);
+            const adding = mode !== 'remove';
             let changed = false;
             for (let i = lo; i <= hi; i++) {
                 const k = 'pkg_' + i;
-                if (!_pkgSelectedKeys.has(k)) { _pkgSelectedKeys.add(k); changed = true; }
+                const has = _pkgSelectedKeys.has(k);
+                if (adding && !has) { _pkgSelectedKeys.add(k); changed = true; }
+                else if (!adding && has) { _pkgSelectedKeys.delete(k); changed = true; }
             }
             return changed;
         }
 
         // -- PC(마우스) --
-        let _pkgDragState = null; // { anchorKey, moved }
+        let _pkgDragState = null; // { anchorKey, moved, mode }
         function _pkgRowMouseDown(key, ev) {
             if (ev.button !== 0) return; // 왼쪽 버튼만
             if (_pkgIsInteractiveTarget(ev.target)) return; // 바로수정/복사 등은 그대로 둔다
             ev.preventDefault(); // 브라우저 기본 텍스트 드래그선택(글자 파랗게 하이라이트) 방지
-            _pkgDragState = { anchorKey: key, moved: false };
+            const mode = _pkgSelectedKeys.has(key) ? 'remove' : 'add';
+            _pkgDragState = { anchorKey: key, moved: false, mode: mode };
             document.body.style.userSelect = 'none';
             document.addEventListener('mousemove', _pkgDragMouseMove);
             document.addEventListener('mouseup', _pkgDragMouseUp);
@@ -10505,7 +10512,7 @@
             const overKey = _pkgRowKeyFromPoint(ev.clientX, ev.clientY);
             if (!overKey) return;
             if (overKey !== _pkgDragState.anchorKey) _pkgDragState.moved = true;
-            if (_pkgDragState.moved && _pkgExtendRangeSelection(_pkgDragState.anchorKey, overKey)) renderTable();
+            if (_pkgDragState.moved && _pkgExtendRangeSelection(_pkgDragState.anchorKey, overKey, _pkgDragState.mode)) renderTable();
         }
         function _pkgDragMouseUp(ev) {
             document.removeEventListener('mousemove', _pkgDragMouseMove);
