@@ -7455,6 +7455,13 @@
         const fb  = document.getElementById('ieFeedback');
         if (fb) { fb.textContent = '저장 중...'; fb.style.color = 'var(--text-sub)'; }
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 중...'; }
+        // 건명 입력칸이 아직 수정 중(체크 안 누름)이면 저장 전에 먼저 확정(PC 웹과 동일).
+        const ieRoundEditInputEl = document.getElementById('ieRoundEditInput');
+        if (ieRoundEditInputEl && ieRoundEditInputEl.style.display !== 'none') {
+            _ieToggleRoundEdit();
+        }
+        const newRound = (_ieRoundEditValue || '').trim();
+        const roundChanged = newRound && newRound !== _ieRound;
         const newPallet = (document.getElementById('iePallet')?.value || '').trim();
         // 포장완료로 저장하는데 포장완료일을 따로 안 골랐으면 오늘 날짜로 자동 입력
         let newRegDate = (document.getElementById('ieRegDate')?.value || '').trim();
