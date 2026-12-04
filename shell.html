@@ -4192,11 +4192,31 @@
         document.getElementById('sfBulkPeType').value = '';
         document.getElementById('sfBulkShipReadyChk').checked = false;
         document.getElementById('sfBulkResult').textContent = '';
+        // 수주건명 변경 칸도 지난번 입력이 남아있지 않게 매번 닫힌 채로 리셋(PC 웹과 동일).
+        document.getElementById('sfBulkRoundInput').value = '';
+        document.getElementById('sfBulkRoundWrap').style.display = 'none';
+        const _sfRBtn = document.getElementById('sfBulkRoundBtn');
+        _sfRBtn.style.background = 'var(--icon-bg)'; _sfRBtn.style.color = 'var(--text-sub)'; _sfRBtn.style.borderColor = 'var(--border)';
         _sfRenderBulkStatusOpts();
         document.getElementById('sfBulkModal').style.display = 'flex';
     }
     function _sfCloseBulkEdit() {
         document.getElementById('sfBulkModal').style.display = 'none';
+    }
+    // "수주건명 변경" 버튼 — PC 웹의 _pkgToggleBulkRoundInput과 동일(요청, 2026-12-04).
+    function _sfToggleBulkRoundInput() {
+        const wrap = document.getElementById('sfBulkRoundWrap');
+        const btn = document.getElementById('sfBulkRoundBtn');
+        const showing = wrap.style.display !== 'none';
+        if (showing) {
+            document.getElementById('sfBulkRoundInput').value = '';
+            wrap.style.display = 'none';
+            btn.style.background = 'var(--icon-bg)'; btn.style.color = 'var(--text-sub)'; btn.style.borderColor = 'var(--border)';
+        } else {
+            wrap.style.display = '';
+            document.getElementById('sfBulkRoundInput').focus();
+            btn.style.background = 'rgba(0,176,255,.1)'; btn.style.color = '#00B0FF'; btn.style.borderColor = 'rgba(0,176,255,.3)';
+        }
     }
     // 진행상태 — itemEditSheet의 _renderIeStatus()와 같은 fw-dd-* 드롭다운 패턴.
     // 일괄수정은 originMap(품목별 실제 소속 시트)이 없으므로 PC 웹 일괄수정 모달과
