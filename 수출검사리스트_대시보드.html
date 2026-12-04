@@ -4281,12 +4281,16 @@ function _tblApplyRowSelectedStyle(row, selected) {
   row.style.background = selected ? 'rgba(37,99,235,.08)' : '';
 }
 // ── 행 드래그 다중선택(요청, 2026-12-05: "품목을 누른상태에서 아래나 위로 쭉 드래그하면
-// 다중선택되게") ───────────────────────────────────────────────────────
+// 다중선택되게", 뒤이은 요청: "엑셀이나 구글시트처럼... 누른상태로 아래로드래그하면선택
+// 그대로 다시위로드래그하면취소") ───────────────────────────────────────────
 // onclick 대신 mousedown으로 시작해서 document 레벨 mousemove/mouseup으로 "그 자리에서
 // 누르고 뗀 단순 클릭(+Shift 범위선택)"인지 "다른 행으로 끌고 간 진짜 드래그"인지
-// 구분한다. 드래그로 확정되면 지나간 행을 전부 선택에 "추가"만 하고(제거는 안 함),
-// 단순 클릭이었으면 기존 _tblToggleRowSelect(토글/Shift 범위선택)로 그대로 처리한다.
-let _tblDragState = null; // { startKey, dragging, shiftKey, mode:'add'|'remove' }
+// 구분한다. 드래그 시작 행이 그 순간 이미 선택돼 있었는지로 "이번 드래그는 선택 모드/
+// 해제 모드 중 어느 쪽인지"를 정하고(anchorWasSelected), 드래그 중 지나간 범위는
+// 실시간으로 그 모드값을 적용한다 — 단, 한 번이라도 지나갔던 자리라도 지금은 범위
+// "밖"으로 되돌아갔으면(다시 반대 방향으로 끌어서) 드래그 시작 전 원래 상태로 되돌린다
+// (엑셀/구글시트의 "선택하다가 되돌아가면 그만큼 풀리는" 느낌 그대로).
+let _tblDragState = null; // { anchorKey, anchorIdx, anchorWasSelected, dragging, shiftKey, minIdx, maxIdx, originalSelected }
 function _tblRowMouseDown(key, ev) {
   // 검사상태/블로킹 "바로수정" 칸, 복사 버튼 등 이미 event.stopPropagation()으로 행
   // 클릭과 분리돼 있는 요소 위에서 누르기 시작했으면 드래그선택 자체를 걸지 않는다 —
@@ -4294,11 +4298,16 @@ function _tblRowMouseDown(key, ev) {
   if (ev.target.closest('.tbl-qedit-td, input, select, button, a, .cursor-pointer')) return;
   if (ev.button !== 0) return; // 왼쪽 버튼만
   ev.preventDefault(); // 드래그 중 글자가 파랗게 같이 선택되는 브라우저 기본 동작을 막는다
-  // 드래그 시작 행이 "이미 선택돼 있었는지"로 이번 드래그가 선택인지 해제인지를 정한다
-  // (요청, 2026-12-05: "선택되있는 부분 누른상태에서 드래그 시 취소도 되어야해" — 엑셀의
-  // 드래그 선택/해제와 동일한 방식).
-  const mode = _tblSelectedKeys.has(key) ? 'remove' : 'add';
-  _tblDragState = { startKey: key, dragging: false, shiftKey: ev.shiftKey, mode: mode };
+  const rows = Array.from(document.querySelectorAll('#tableBody tr.tbl-row[data-tbl-key]'));
+  const keys = rows.map(r => r.getAttribute('data-tbl-key'));
+  const anchorIdx = keys.indexOf(key);
+  if (anchorIdx === -1) return;
+  _tblDragState = {
+    anchorKey: key, anchorIdx: anchorIdx, anchorWasSelected: _tblSelectedKeys.has(key),
+    dragging: false, shiftKey: ev.shiftKey,
+    minIdx: anchorIdx, maxIdx: anchorIdx,
+    originalSelected: new Set(_tblSelectedKeys) // 드래그 시작 전 상태 — 범위 밖으로 되돌아갔을 때 복원용
+  };
   document.addEventListener('mousemove', _tblRowMouseMove);
   document.addEventListener('mouseup', _tblRowMouseUp);
 }
@@ -4307,16 +4316,21 @@ function _tblKeyAtPoint(x, y) {
   const row = el && el.closest ? el.closest('#tableBody tr.tbl-row[data-tbl-key]') : null;
   return row ? row.getAttribute('data-tbl-key') : null;
 }
-function _tblDragSelectRange(fromKey, toKey, mode) {
+// 지금까지 드래그가 지나간 적 있는 가장 넓은 범위(minIdx~maxIdx) 전체를 매번 다시
+// 계산한다 — 그래야 "더 끌었다가 도로 되돌아간" 자리가 원래 상태로 복원된다.
+function _tblApplyLiveDragRange(state, curIdx) {
   const rows = Array.from(document.querySelectorAll('#tableBody tr.tbl-row[data-tbl-key]'));
   const keys = rows.map(r => r.getAttribute('data-tbl-key'));
-  const fromIdx = keys.indexOf(fromKey), toIdx = keys.indexOf(toKey);
-  if (fromIdx === -1 || toIdx === -1) return;
-  const lo = Math.min(fromIdx, toIdx), hi = Math.max(fromIdx, toIdx);
-  const adding = mode !== 'remove';
-  for (let i = lo; i <= hi; i++) {
-    if (adding) _tblSelectedKeys.add(keys[i]); else _tblSelectedKeys.delete(keys[i]);
-    _tblApplyRowSelectedStyle(rows[i], adding);
+  state.minIdx = Math.min(state.minIdx, curIdx);
+  state.maxIdx = Math.max(state.maxIdx, curIdx);
+  const lo = Math.min(state.anchorIdx, curIdx), hi = Math.max(state.anchorIdx, curIdx);
+  for (let i = state.minIdx; i <= state.maxIdx; i++) {
+    const k = keys[i];
+    if (k === undefined) continue;
+    const inRange = i >= lo && i <= hi;
+    const desired = inRange ? !state.anchorWasSelected : state.originalSelected.has(k);
+    if (desired) _tblSelectedKeys.add(k); else _tblSelectedKeys.delete(k);
+    _tblApplyRowSelectedStyle(rows[i], desired);
   }
   _updateTblMultiBtn();
 }
@@ -4324,8 +4338,11 @@ function _tblRowMouseMove(ev) {
   if (!_tblDragState) return;
   const key = _tblKeyAtPoint(ev.clientX, ev.clientY);
   if (!key) return; // 포인터가 표 영역 밖으로 나가면 무시(마지막으로 유효했던 범위 유지)
-  if (key !== _tblDragState.startKey) _tblDragState.dragging = true;
-  if (_tblDragState.dragging) _tblDragSelectRange(_tblDragState.startKey, key, _tblDragState.mode);
+  if (key !== _tblDragState.anchorKey) _tblDragState.dragging = true;
+  if (!_tblDragState.dragging) return;
+  const rows = Array.from(document.querySelectorAll('#tableBody tr.tbl-row[data-tbl-key]'));
+  const curIdx = rows.map(r => r.getAttribute('data-tbl-key')).indexOf(key);
+  if (curIdx !== -1) _tblApplyLiveDragRange(_tblDragState, curIdx);
 }
 function _tblRowMouseUp(ev) {
   document.removeEventListener('mousemove', _tblRowMouseMove);
@@ -4334,7 +4351,7 @@ function _tblRowMouseUp(ev) {
   _tblDragState = null;
   if (!dragState) return;
   if (dragState.dragging) {
-    _tblLastClickedKey = dragState.startKey; // 다음 Shift+클릭의 기준점으로 이어서 쓸 수 있게
+    _tblLastClickedKey = dragState.anchorKey; // 다음 Shift+클릭의 기준점으로 이어서 쓸 수 있게
     return; // 진짜 드래그였으면 끝 — 추가로 토글하지 않는다
   }
   // 이동이 전혀 없었던 단순 클릭(또는 Shift+클릭) — 기존 토글/범위선택 로직 그대로 재사용
