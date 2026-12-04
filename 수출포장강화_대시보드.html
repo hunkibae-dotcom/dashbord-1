@@ -10525,7 +10525,7 @@
         }
 
         // -- 모바일(터치) --
-        let _pkgTouchDragState = null; // { anchorKey, longPressed, startX, startY, timer }
+        let _pkgTouchDragState = null; // { anchorKey, longPressed, startX, startY, timer, mode }
         let _pkgLastTouchHandledTime = 0;
         function _pkgCardClick(key) {
             if (Date.now() - _pkgLastTouchHandledTime < 600) return; // 터치가 방금 이미 처리함(합성 click 중복 방지)
@@ -10535,11 +10535,16 @@
             if (!ev.touches || !ev.touches.length) return;
             const t = ev.touches[0];
             if (_pkgTouchDragState && _pkgTouchDragState.timer) clearTimeout(_pkgTouchDragState.timer);
-            _pkgTouchDragState = { anchorKey: key, longPressed: false, startX: t.clientX, startY: t.clientY, timer: null };
+            _pkgTouchDragState = { anchorKey: key, longPressed: false, startX: t.clientX, startY: t.clientY, timer: null, mode: 'add' };
             _pkgTouchDragState.timer = setTimeout(() => {
                 if (!_pkgTouchDragState || _pkgTouchDragState.anchorKey !== key) return;
                 _pkgTouchDragState.longPressed = true;
-                if (!_pkgSelectedKeys.has(key)) { _pkgSelectedKeys.add(key); renderTable(); }
+                // 길게 눌러 시작한 카드가 그 순간 이미 선택돼 있었으면 이번 드래그는 "해제"로
+                // 동작한다(요청, 2026-12-05 — 엑셀 드래그 선택/해제와 동일한 방식, PC와 통일).
+                const mode = _pkgSelectedKeys.has(key) ? 'remove' : 'add';
+                _pkgTouchDragState.mode = mode;
+                if (mode === 'add') { _pkgSelectedKeys.add(key); } else { _pkgSelectedKeys.delete(key); }
+                renderTable();
             }, 450);
         }
         function _pkgCardTouchMove(ev) {
@@ -10554,7 +10559,7 @@
             }
             ev.preventDefault(); // 선택모드 진입 후엔 스크롤 대신 드래그선택으로 쓴다
             const overKey = _pkgRowKeyFromPoint(t.clientX, t.clientY);
-            if (overKey && _pkgExtendRangeSelection(_pkgTouchDragState.anchorKey, overKey)) renderTable();
+            if (overKey && _pkgExtendRangeSelection(_pkgTouchDragState.anchorKey, overKey, _pkgTouchDragState.mode)) renderTable();
         }
         function _pkgCardTouchEnd() {
             if (!_pkgTouchDragState) return;
