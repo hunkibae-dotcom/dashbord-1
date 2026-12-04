@@ -7346,6 +7346,37 @@
         });
     }
 
+    // 건명 인라인 수정 토글(요청, 2026-12-04, PC 웹의 _pkgToggleRoundEdit와 동일) —
+    // 연필 아이콘 클릭 시 입력칸으로 바뀌고, 다시 누르면(체크 아이콘) 입력값을
+    // _ieRoundEditValue에 반영하고 보기모드로 돌아간다. 실제 서버 저장은 saveItemEdit()의
+    // "저장" 클릭 시에만 일어난다. forceCancel=true면 입력값을 버리고 복귀(Esc).
+    function _ieToggleRoundEdit(forceCancel) {
+        const labelEl = document.getElementById('ieRound');
+        const inputEl = document.getElementById('ieRoundEditInput');
+        const btnEl = document.getElementById('ieRoundEditBtn');
+        if (!labelEl || !inputEl || !btnEl) return;
+        const editing = inputEl.style.display !== 'none';
+        if (editing) {
+            if (!forceCancel) {
+                const v = (inputEl.value || '').trim();
+                if (v) _ieRoundEditValue = v;
+            }
+            labelEl.textContent = _ieRoundEditValue || '—';
+            labelEl.style.display = '';
+            inputEl.style.display = 'none';
+            btnEl.innerHTML = '<i class="fa-solid fa-pen"></i>';
+            btnEl.title = '건명 수정';
+        } else {
+            inputEl.value = _ieRoundEditValue;
+            labelEl.style.display = 'none';
+            inputEl.style.display = '';
+            inputEl.focus();
+            inputEl.select();
+            btnEl.innerHTML = '<i class="fa-solid fa-check"></i>';
+            btnEl.title = '확인';
+        }
+    }
+
     function closeItemEdit() {
         const sheet = document.getElementById('itemEditSheet');
         if (!sheet) return;
