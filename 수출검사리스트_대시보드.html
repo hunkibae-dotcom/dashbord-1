@@ -9454,8 +9454,20 @@ function _psBulkCopySelected(e) {
   const plainText = items.map(item => _psBulkRowFields(item).join('\t')).join('\n');
   _qcNewCopyRows(htmlRows, plainText, e, items.length + '건 복사됨 (건명/단품코드/색상/수량, 표에 붙여넣기 가능)');
 }
+// "수정" 버튼 — 정확히 1개만 선택했으면 사진·CBM·블로킹까지 다루는 기존 단일 품목
+// 상세창(openMItemDetail)을, 2개 이상 선택했으면 일괄수정창을 연다(요청, 2026-12-04 —
+// 품질검사 메인 표의 tblOpenBulkEditFromSelection과 동일한 방식).
 function _psOpenBulkEdit() {
   if (!_psSelected.size) { alert('먼저 품목을 하나 이상 선택해주세요.'); return; }
+  if (_psSelected.size === 1) {
+    const onlyKey = Array.from(_psSelected)[0];
+    const item = (lastSearchResults || []).find(d => _psItemKey(d) === onlyKey);
+    if (!item) { alert('선택한 품목을 화면에서 찾을 수 없습니다 — 다시 선택해주세요.'); return; }
+    if (!window._mItemMap) window._mItemMap = {};
+    window._mItemMap['__tmp_ps_edit__'] = item;
+    openMItemDetail('__tmp_ps_edit__');
+    return;
+  }
   _psBulkStatus = null;
   document.getElementById('psBulkCount').textContent = _psSelected.size + '개 품목 선택됨';
   // 지난번에 "직접입력"으로 바꿔둔 채 닫았을 수 있어 매번 날짜선택 모드로 되돌린다.
