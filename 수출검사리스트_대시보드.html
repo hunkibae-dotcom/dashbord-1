@@ -4866,6 +4866,13 @@ function qcScRunDayQuery() {
   closeQcScheduleCalendar();
   _tblExactDateFilter = { dates: new Set(dates), field: _qcScDateType };
   if (_qcScFactory !== 'all') setFactoryTab(_qcScFactory);
+  // 달력의 날짜조회는 검사항목(진행중)/출고항목(완료) 둘 다에 걸쳐 나올 수 있는데, 시트
+  // 탭이 "검사항목"/"출고항목" 한쪽으로 좁혀져 있으면 그 탭에 없는 쪽 결과가 전부 빠져서
+  // "조회가 안 된다"는 문제가 있었다(요청, 2026-12-04 — 포장강화 달력과 같은 원인).
+  // _tblExactDateFilter 자체가 이미 정확한 날짜 조건이므로, 탭은 무조건 "전체"로 강제
+  // 전환해 탭에 의한 추가 제외가 안 생기게 한다.
+  sourceTab = 'all';
+  _qsUpdateSourceDropdownLabel();
   const fieldLabel = _qcScDateType === 'due' ? '납기일' : _qcScDateType === 'pack' ? '포장일' : '납기/포장일';
   const chip = document.getElementById('dateFilterChip');
   const lbl = document.getElementById('dateFilterLabel');
