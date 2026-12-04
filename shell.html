@@ -4741,7 +4741,9 @@
             const selected = _sfSelected.has(key);
             const rowBg = selected ? 'rgba(0,176,255,.14)' : (idx % 2 === 1 ? 'var(--input-bg)' : 'transparent');
             const clickHandler = `_sfToggleItem('${key.replace(/'/g,"\\'")}')`;
-            return `<div onclick="${clickHandler}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
+            // data-sf-key: 길게 누른 뒤 드래그로 여러 카드를 한 번에 선택하는 기능
+            // (_sfSetupDragSelect)이 이 속성으로 카드를 찾는다(요청, 2026-12-04).
+            return `<div onclick="${clickHandler}" data-sf-key="${key.replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
                 <div style="width:50px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
                     <span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:${sc}22;color:${sc};white-space:nowrap;">${d.status||'-'}</span>
                     <span style="font-size:9.5px;font-weight:700;color:${_pv?'#A855F7':'var(--label)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50px;">${_pv||'—'}</span>
