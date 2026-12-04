@@ -4076,7 +4076,20 @@
                     if (normA === '-' && normB === '-') return 0;
                     if (normA === '-') return 1;
                     if (normB === '-') return -1;
-                    return normA.localeCompare(normB) * multiDir;
+                    const cmp = normA.localeCompare(normB);
+                    if (cmp !== 0) return cmp * multiDir;
+                    // 상차일(date)이 같으면 납기일로 한 번 더 비교한다 — "상차일 최우선"
+                    // 기본정렬 요청(2026-12-04): 수출현황/실재고/적재는 상차일·납기일
+                    // 오름차순, 출고는 반대로 내림차순(둘 다 같은 우선순위 유지).
+                    if (key === 'date') {
+                        const dueA = normalizeDate(a.dueDate);
+                        const dueB = normalizeDate(b.dueDate);
+                        if (dueA === '-' && dueB === '-') return 0;
+                        if (dueA === '-') return 1;
+                        if (dueB === '-') return -1;
+                        return dueA.localeCompare(dueB) * multiDir;
+                    }
+                    return 0;
                 }
 
                 const strA = valA.toString();
