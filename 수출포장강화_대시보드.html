@@ -8740,10 +8740,14 @@
             closeWfDateRoundDetail();
             const roundInput = document.getElementById('roundFilter');
             if (roundInput) roundInput.value = round;
-            cardRoundFilter = null;
-            applyFilters();
-            const tableEl = document.getElementById('tablePanel');
-            if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            // "금일 작업계획"(포장대기·생산중·회수중·미회수)은 한 차수 안에서도 품목이
+            // 여러 시트에 걸쳐 있다(포장대기=충주공장 재고 전용, 나머지=수출 현황) —
+            // roundFilter 텍스트검색+applyFilters()의 탭(소스) 필터 조합으로는 지금 선택된
+            // 탭과 안 맞는 쪽 품목이 전부 빠지는 문제가 있었다(요청, 2026-12-04: "달력이나
+            // 금일 작업계획, 수출일정 등등 상황에맞게 자동 세팅되어서 검색이 원활하게
+            // 되어야해"). filterByWorkLog와 같은 방식(세 시트를 합친 풀에서 직접 찾기)으로
+            // 탭 제한 없이 정확히 찾는다.
+            filterByWorkLog([round]);
         }
 
         function updateCard1Stats() {
