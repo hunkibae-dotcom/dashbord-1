@@ -12283,8 +12283,9 @@
             const palletRaw = (document.getElementById('pkgBulkPallet').value || '').trim();
             const peTypeRaw = (document.getElementById('pkgBulkPeType').value || '').trim();
             const shipReadyChecked = document.getElementById('pkgBulkShipReadyChk').checked;
-            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && !shipReadyChecked) {
-                fb.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료 중 하나는 바꿔야 합니다.'; fb.style.color = '#dc2626';
+            const newRoundRaw = (document.getElementById('pkgBulkRoundInput').value || '').trim();
+            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && !shipReadyChecked && !newRoundRaw) {
+                fb.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명 중 하나는 바꿔야 합니다.'; fb.style.color = '#dc2626';
                 return;
             }
 
@@ -12465,6 +12466,20 @@
                     _pkgBulkItems.forEach(it => {
                         _pkgSetPeType(it.code, peTypeRaw, _pkgGetPeType(it.code).spec);
                     });
+                }
+
+                // 수주건명 변경은 반드시 맨 마지막에 한다 — 위의 모든 작업(상태/날짜/적재번호
+                // 등)이 전부 code+"원래 건명"+color로 행을 찾아 매칭하므로, 건명을 먼저
+                // 바꿔버리면 뒤이은 작업들이 더 이상 그 행을 찾지 못한다(요청, 2026-12-04).
+                if (newRoundRaw) {
+                    const items = _pkgBulkItems.map(it => ({ code: it.code, round: it.round, color: it.color }));
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'pkgUpdateRoundBatch', items: items, newRound: newRoundRaw }),
+                        signal: AbortSignal.timeout(60000)
+                    }).then(r => r.json());
+                    if (_pkgIsGasError(res)) throw new Error((res && res.message) || '건명 반영 실패');
+                    _pkgBulkPatchLocal(it => { it.round = newRoundRaw; });
                 }
 
                 fb.textContent = '✓ 적용 완료되었습니다.'; fb.style.color = '#16a34a';
