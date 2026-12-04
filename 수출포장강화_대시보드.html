@@ -14694,6 +14694,14 @@
             _pkgCodeTypeEl.textContent = _pkgCodeTypeVal;
             _pkgCodeTypeEl.style.display = _pkgCodeTypeVal ? 'inline-block' : 'none';
             document.getElementById('pkgRoundLabel').textContent = _pkgRound || '—';
+            // 건명 인라인 수정(요청, 2026-12-04: "건명 오른쪽에 연필모양을 만들어서 바로
+            // 입력수정 가능하게") — 매번 열 때 보기모드로 리셋해둔다(지난번에 수정 중
+            // 상태로 닫혔을 수 있으므로).
+            _pkgRoundEditValue = _pkgRound;
+            document.getElementById('pkgRoundLabel').style.display = '';
+            document.getElementById('pkgRoundEditInput').style.display = 'none';
+            document.getElementById('pkgRoundEditBtn').innerHTML = '<i class="fa-solid fa-pen"></i>';
+            document.getElementById('pkgRoundEditBtn').title = '건명 수정';
             document.getElementById('pkgCatBadge').textContent = (item.country || '').toString().trim() || '—';
             document.getElementById('pkgColorBadge').textContent = (item.color && item.color !== '-') ? item.color : '—';
             document.getElementById('pkgQtyInput').value = item.qty || '';
