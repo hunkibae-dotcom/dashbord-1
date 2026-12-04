@@ -3969,6 +3969,87 @@
         if (_sfSelected.has(key)) _sfSelected.delete(key); else _sfSelected.add(key);
         runSearch();
     }
+    // 길게 누른 뒤 드래그하면 지나간 카드가 전부 추가로 선택된다(요청, 2026-12-04:
+    // "품목을 누른상태에서 아래나 위로 드래그할 시에도 드래그한만큼 다중선택"). 그냥
+    // 드래그(스크롤)와 구분하기 위해 "길게 누르기"(약 450ms, 그 사이 10px 넘게
+    // 움직이면 스크롤로 보고 취소)를 선행 조건으로 둔다 — 길게 누르기 전에는
+    // touchmove에 preventDefault를 전혀 안 걸어서 원래 스크롤이 그대로 된다. 드래그
+    // 선택 모드에 들어간 뒤에만 touchmove를 막고 카드를 추가 선택한다. 짧은 탭은
+    // 그대로 카드의 onclick(_sfToggleItem)이 처리하므로 이 로직은 건드리지 않는다.
+    // #srList 하나에만 이벤트 위임으로 붙여서, runSearch()가 매번 카드를 새로 그려도
+    // 리스너가 중복으로 쌓이지 않는다.
+    let _sfDragTimer = null;
+    let _sfDragActive = false;
+    let _sfDragStartX = 0, _sfDragStartY = 0;
+    let _sfDragLastKey = null;
+    let _sfDragChanged = false;
+    function _sfGetCardKeyFromPoint(x, y) {
+        const el = document.elementFromPoint(x, y);
+        const card = el && el.closest ? el.closest('[data-sf-key]') : null;
+        return card ? card.getAttribute('data-sf-key') : null;
+    }
+    function _sfRefreshCardSelectionUI() {
+        const list = document.getElementById('srList');
+        if (!list) return;
+        const cards = list.querySelectorAll('[data-sf-key]');
+        cards.forEach((el, idx) => {
+            const key = el.getAttribute('data-sf-key');
+            const selected = _sfSelected.has(key);
+            el.style.background = selected ? 'rgba(0,176,255,.14)' : (idx % 2 === 1 ? 'var(--input-bg)' : 'transparent');
+        });
+    }
+    function _sfSetupDragSelect() {
+        const list = document.getElementById('srList');
+        if (!list || list.dataset.dragSelectBound === '1') return; // 중복 바인딩 방지
+        list.dataset.dragSelectBound = '1';
+
+        list.addEventListener('touchstart', (e) => {
+            const card = e.target.closest('[data-sf-key]');
+            if (!card) return;
+            const touch = e.touches[0];
+            _sfDragStartX = touch.clientX;
+            _sfDragStartY = touch.clientY;
+            _sfDragActive = false;
+            _sfDragChanged = false;
+            _sfDragLastKey = card.getAttribute('data-sf-key');
+            clearTimeout(_sfDragTimer);
+            _sfDragTimer = setTimeout(() => {
+                _sfDragActive = true;
+                if (!_sfSelected.has(_sfDragLastKey)) { _sfSelected.add(_sfDragLastKey); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
+            }, 450);
+        }, { passive: true });
+
+        list.addEventListener('touchmove', (e) => {
+            if (!e.touches || !e.touches.length) return;
+            const touch = e.touches[0];
+            if (!_sfDragActive) {
+                const dx = touch.clientX - _sfDragStartX;
+                const dy = touch.clientY - _sfDragStartY;
+                if (Math.sqrt(dx * dx + dy * dy) > 10) { clearTimeout(_sfDragTimer); _sfDragTimer = null; }
+                return; // 길게 누르기 전 이동 = 원래 스크롤 그대로(preventDefault 호출 안 함)
+            }
+            e.preventDefault(); // 드래그선택 모드 — 스크롤 막고 카드만 추가 선택
+            const key = _sfGetCardKeyFromPoint(touch.clientX, touch.clientY);
+            if (key && key !== _sfDragLastKey) {
+                _sfDragLastKey = key;
+                if (!_sfSelected.has(key)) { _sfSelected.add(key); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
+            }
+        }, { passive: false });
+
+        const endHandler = () => {
+            clearTimeout(_sfDragTimer);
+            _sfDragTimer = null;
+            const wasActive = _sfDragActive;
+            _sfDragActive = false;
+            _sfDragLastKey = null;
+            // 드래그선택이 실제로 뭔가를 바꿨으면, 선택건수 배지 등도 맞게 전체를 한 번
+            // 제대로 다시 그린다(드래그 도중엔 가벼운 배경색만 직접 바꿔서 빠르게 반응).
+            if (wasActive && _sfDragChanged) runSearch();
+            _sfDragChanged = false;
+        };
+        list.addEventListener('touchend', endHandler, { passive: true });
+        list.addEventListener('touchcancel', endHandler, { passive: true });
+    }
     // 전체선택/해제 — 지금 화면에 보이는(필터링된) 결과 기준으로 토글한다(2026-10-14).
     function _sfToggleSelectAll() {
         const results = window._srLastDeduped || [];
@@ -7603,6 +7684,7 @@
         loadData();
         _startSlideTimer();
         _presenceInit();
+        _sfSetupDragSelect(); // 제품검색 카드 길게눌러 드래그 다중선택(요청, 2026-12-04)
 
         // F.WORK 앱 "코드 검색" 메뉴에서 진입 시(?openScan=1) 스캐너 자동 오픈 — 전엔
         // 데이터 로딩과 상관없이 400ms 뒤 무조건 열어서, 느린 네트워크에서는 데이터가
