@@ -7676,6 +7676,16 @@
                     arr.forEach(it => { if (_ieMatch(it)) it.pallet = changed.pallet; });
                 });
             }
+            // 건명 변경은 반드시 맨 마지막에 한다 — 위의 모든 요청이 code+"원래 건명"+
+            // color로 행을 찾아 매칭하므로(_ieMatch도 동일), 건명을 먼저 바꾸면 뒤이은
+            // 매칭이 전부 실패한다(PC 웹 savePkgItemDetail과 동일한 이유, 요청 2026-12-04).
+            if (roundChanged) {
+                const roundRes = await fetch(GAS_URL + '?' + new URLSearchParams({ action:'updateRound', code:_ieCode, round:_ieRound, color:_ieColor, newRound:newRound }),
+                    { signal: AbortSignal.timeout(15000) }).then(r => r.json());
+                if (roundRes && roundRes.result === 'error') throw new Error(roundRes.message || '건명 저장 실패');
+                [allData, stockData].forEach(arr => { if (!arr) return; arr.forEach(it => { if (_ieMatch(it)) it.round = newRound; }); });
+                _ieRound = newRound;
+            }
             // 품목 수정 저장 후엔 캐시를 지워서(요청, 2026-10-29) 다음 재진입에서 서버의
             // 최신 값을 다시 받아오게 한다 — 안 그러면 캐시가 "네트워크 재조회 생략" 방식으로
             // 바뀐 뒤라, 방금 고친 내용이 다음 재진입에서 옛 캐시로 되돌아간 것처럼 보인다.
