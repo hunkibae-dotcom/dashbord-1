@@ -5450,12 +5450,17 @@
                     <td style="padding:10px 16px;text-align:center;" class="pkg-qedit-td" title="클릭하여 상태 바로 수정" onclick="event.stopPropagation();_pkgOpenQuickEditStatus('${_pkgKey}', this, event)"><span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle};white-space:nowrap;">${item.statusLabel || item.status}</span></td>`;
                 tbody.appendChild(tr);
 
-                // 모바일 카드(앱에서 쓰는 화면) — 탭하면 PC 표 행과 똑같이 선택 토글(요청,
-                // 2026-12-04). Shift 범위선택은 터치에 없는 개념이라 안 만든다. 안의 복사
-                // 버튼들은 event.stopPropagation()으로 자기 클릭이 카드 전체 클릭으로 안
-                // 번지게 이미 막아뒀다.
+                // 모바일 카드(앱에서 쓰는 화면) — 짧게 탭하면 PC 표 행과 똑같이 선택
+                // 토글(요청, 2026-12-04). 길게 누른 뒤(약 450ms) 손가락을 떼지 않고
+                // 위/아래로 끌면 지나간 카드가 추가 선택된다(_pkgCardTouchStart/Move/End) —
+                // 길게 누르기 "전"에 움직이면 평소 스크롤 그대로 허용한다(스크롤과 구분).
+                // 터치 뒤에 브라우저가 한 번 더 보내는 합성 click은 _pkgCardClick에서
+                // _pkgLastTouchHandledTime으로 걸러 중복 처리를 막는다(터치 없는 좁은
+                // 데스크톱 창에서는 이 onclick이 그대로 쓰인다). 안의 복사 버튼들은
+                // event.stopPropagation()으로 자기 클릭이 카드 전체 클릭으로 안 번지게
+                // 이미 막아뒀다.
                 cardHtmlParts.push(`
-                    <div class="bg-darkBg/40 border border-borderSlate/40 rounded-xl p-3 flex flex-col gap-2" onclick="_pkgHandleRowClick('${_pkgKey}')" style="cursor:pointer;${_isSelectedRow ? `background:${_selectedBg};` : ''}">
+                    <div class="bg-darkBg/40 border border-borderSlate/40 rounded-xl p-3 flex flex-col gap-2" data-pkg-key="${_pkgKey}" onclick="_pkgCardClick('${_pkgKey}')" ontouchstart="_pkgCardTouchStart('${_pkgKey}', event)" ontouchmove="_pkgCardTouchMove(event)" ontouchend="_pkgCardTouchEnd(event)" style="cursor:pointer;${_isSelectedRow ? `background:${_selectedBg};` : ''}">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-mono font-semibold text-[15px]" style="color:#334155;cursor:pointer;" onclick="event.stopPropagation();copyCellText('${_jsAttr(item.code)}', event)">${item.code}</span>
                             <span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle}white-space:nowrap;">${item.statusLabel || item.status}</span>
