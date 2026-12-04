@@ -10437,6 +10437,105 @@
             pkgOpenBulkModal();
         }
 
+        // ── 드래그로 다중선택(엑셀처럼, 요청 2026-12-04) ──────────────────────────
+        // PC: 행을 마우스로 누른 채 위/아래로 끌면 지나간 행이 전부 추가 선택된다.
+        // 모바일: 카드를 길게 누른 뒤 손가락을 떼지 않고 끌면 지나간 카드가 추가
+        // 선택된다(길게 누르기 전에 움직이면 원래 스크롤 그대로 허용). 적재/상태
+        // "바로수정" 칸, 코드/건명 복사 버튼처럼 이미 event.stopPropagation()으로
+        // 자기 클릭을 분리해둔 요소 위에서는 드래그선택 자체를 시작하지 않는다.
+        function _pkgIsInteractiveTarget(target) {
+            return !!(target && target.closest && target.closest('.pkg-qedit-td, input, select, button, a, [onclick]'));
+        }
+        // document.elementFromPoint로 지금 포인터/손가락 아래 있는 행(PC tr 또는
+        // 모바일 카드 div)을 찾는다 — 둘 다 data-pkg-key 속성을 공유한다.
+        function _pkgRowKeyFromPoint(x, y) {
+            const el = document.elementFromPoint(x, y);
+            const row = el && el.closest ? el.closest('[data-pkg-key]') : null;
+            return row ? row.getAttribute('data-pkg-key') : null;
+        }
+        function _pkgExtendRangeSelection(anchorKey, targetKey) {
+            const a = parseInt(anchorKey.split('_')[1], 10);
+            const b = parseInt(targetKey.split('_')[1], 10);
+            if (isNaN(a) || isNaN(b)) return false;
+            const lo = Math.min(a, b), hi = Math.max(a, b);
+            let changed = false;
+            for (let i = lo; i <= hi; i++) {
+                const k = 'pkg_' + i;
+                if (!_pkgSelectedKeys.has(k)) { _pkgSelectedKeys.add(k); changed = true; }
+            }
+            return changed;
+        }
+
+        // -- PC(마우스) --
+        let _pkgDragState = null; // { anchorKey, moved }
+        function _pkgRowMouseDown(key, ev) {
+            if (ev.button !== 0) return; // 왼쪽 버튼만
+            if (_pkgIsInteractiveTarget(ev.target)) return; // 바로수정/복사 등은 그대로 둔다
+            ev.preventDefault(); // 브라우저 기본 텍스트 드래그선택(글자 파랗게 하이라이트) 방지
+            _pkgDragState = { anchorKey: key, moved: false };
+            document.body.style.userSelect = 'none';
+            document.addEventListener('mousemove', _pkgDragMouseMove);
+            document.addEventListener('mouseup', _pkgDragMouseUp);
+        }
+        function _pkgDragMouseMove(ev) {
+            if (!_pkgDragState) return;
+            const overKey = _pkgRowKeyFromPoint(ev.clientX, ev.clientY);
+            if (!overKey) return;
+            if (overKey !== _pkgDragState.anchorKey) _pkgDragState.moved = true;
+            if (_pkgDragState.moved && _pkgExtendRangeSelection(_pkgDragState.anchorKey, overKey)) renderTable();
+        }
+        function _pkgDragMouseUp(ev) {
+            document.removeEventListener('mousemove', _pkgDragMouseMove);
+            document.removeEventListener('mouseup', _pkgDragMouseUp);
+            document.body.style.userSelect = '';
+            const st = _pkgDragState;
+            _pkgDragState = null;
+            if (!st) return;
+            if (!st.moved) _pkgHandleRowClick(st.anchorKey, ev); // 이동 없었음 = 평범한 클릭(토글/Shift범위선택)
+        }
+
+        // -- 모바일(터치) --
+        let _pkgTouchDragState = null; // { anchorKey, longPressed, startX, startY, timer }
+        let _pkgLastTouchHandledTime = 0;
+        function _pkgCardClick(key) {
+            if (Date.now() - _pkgLastTouchHandledTime < 600) return; // 터치가 방금 이미 처리함(합성 click 중복 방지)
+            _pkgHandleRowClick(key);
+        }
+        function _pkgCardTouchStart(key, ev) {
+            if (!ev.touches || !ev.touches.length) return;
+            const t = ev.touches[0];
+            if (_pkgTouchDragState && _pkgTouchDragState.timer) clearTimeout(_pkgTouchDragState.timer);
+            _pkgTouchDragState = { anchorKey: key, longPressed: false, startX: t.clientX, startY: t.clientY, timer: null };
+            _pkgTouchDragState.timer = setTimeout(() => {
+                if (!_pkgTouchDragState || _pkgTouchDragState.anchorKey !== key) return;
+                _pkgTouchDragState.longPressed = true;
+                if (!_pkgSelectedKeys.has(key)) { _pkgSelectedKeys.add(key); renderTable(); }
+            }, 450);
+        }
+        function _pkgCardTouchMove(ev) {
+            if (!_pkgTouchDragState || !ev.touches || !ev.touches.length) return;
+            const t = ev.touches[0];
+            if (!_pkgTouchDragState.longPressed) {
+                if (Math.abs(t.clientX - _pkgTouchDragState.startX) > 10 || Math.abs(t.clientY - _pkgTouchDragState.startY) > 10) {
+                    clearTimeout(_pkgTouchDragState.timer);
+                    _pkgTouchDragState = null; // 길게 누르기 전에 움직였으니 그냥 스크롤 — 막지 않는다
+                }
+                return;
+            }
+            ev.preventDefault(); // 선택모드 진입 후엔 스크롤 대신 드래그선택으로 쓴다
+            const overKey = _pkgRowKeyFromPoint(t.clientX, t.clientY);
+            if (overKey && _pkgExtendRangeSelection(_pkgTouchDragState.anchorKey, overKey)) renderTable();
+        }
+        function _pkgCardTouchEnd() {
+            if (!_pkgTouchDragState) return;
+            clearTimeout(_pkgTouchDragState.timer);
+            const wasLongPress = _pkgTouchDragState.longPressed;
+            const anchorKey = _pkgTouchDragState.anchorKey;
+            _pkgTouchDragState = null;
+            _pkgLastTouchHandledTime = Date.now();
+            if (!wasLongPress) _pkgHandleRowClick(anchorKey); // 짧은 탭 = 기존처럼 단순 토글
+        }
+
         // ── PE폼 유형/규격 (제품 수정창 전용) ──────────────────────────────
         // 규격(= PE폼 높이)은 상세스펙 탭의 PE폼 높이(boxHeight)와 같은 값이라 여기서
         // 고치면 _pkgSetPeType()이 구글시트 상세스펙에도 그대로 반영한다(2026-10-26
