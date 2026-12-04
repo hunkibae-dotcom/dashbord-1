@@ -3980,6 +3980,9 @@
     // 리스너가 중복으로 쌓이지 않는다.
     let _sfDragTimer = null;
     let _sfDragActive = false;
+    let _sfDragMode = 'add'; // 'add' | 'remove' — 길게 누르기 시작한 카드가 그 순간 이미
+    // 선택돼 있었는지로 정한다(요청, 2026-12-05: "선택되있는 부분 누른상태에서 드래그 시
+    // 취소도 되어야해" — 엑셀 드래그 선택/해제와 동일, PC 웹과 동일한 방식).
     let _sfDragStartX = 0, _sfDragStartY = 0;
     let _sfDragLastKey = null;
     let _sfDragChanged = false;
@@ -4015,7 +4018,10 @@
             clearTimeout(_sfDragTimer);
             _sfDragTimer = setTimeout(() => {
                 _sfDragActive = true;
-                if (!_sfSelected.has(_sfDragLastKey)) { _sfSelected.add(_sfDragLastKey); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
+                _sfDragMode = _sfSelected.has(_sfDragLastKey) ? 'remove' : 'add';
+                if (_sfDragMode === 'add') { _sfSelected.add(_sfDragLastKey); } else { _sfSelected.delete(_sfDragLastKey); }
+                _sfDragChanged = true;
+                _sfRefreshCardSelectionUI();
             }, 450);
         }, { passive: true });
 
@@ -4028,11 +4034,13 @@
                 if (Math.sqrt(dx * dx + dy * dy) > 10) { clearTimeout(_sfDragTimer); _sfDragTimer = null; }
                 return; // 길게 누르기 전 이동 = 원래 스크롤 그대로(preventDefault 호출 안 함)
             }
-            e.preventDefault(); // 드래그선택 모드 — 스크롤 막고 카드만 추가 선택
+            e.preventDefault(); // 드래그선택 모드 — 스크롤 막고 카드만 선택/해제
             const key = _sfGetCardKeyFromPoint(touch.clientX, touch.clientY);
             if (key && key !== _sfDragLastKey) {
                 _sfDragLastKey = key;
-                if (!_sfSelected.has(key)) { _sfSelected.add(key); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
+                const has = _sfSelected.has(key);
+                if (_sfDragMode === 'add' && !has) { _sfSelected.add(key); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
+                else if (_sfDragMode === 'remove' && has) { _sfSelected.delete(key); _sfDragChanged = true; _sfRefreshCardSelectionUI(); }
             }
         }, { passive: false });
 
