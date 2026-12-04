@@ -4398,6 +4398,16 @@
                 });
             }
 
+            // 수주건명 변경은 반드시 맨 마지막에 한다 — 위의 모든 작업이 code+"원래 건명"+
+            // color로 행을 찾아 매칭하므로, 건명을 먼저 바꾸면 뒤이은 작업들이 더 이상 그
+            // 행을 찾지 못한다(PC 웹 pkgBulkApply와 동일한 이유, 요청 2026-12-04).
+            if (newRoundRaw) {
+                const bItems = items.map(it => ({ code: it.code, round: it.round, color: it.color }));
+                const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'pkgUpdateRoundBatch', items: bItems, newRound: newRoundRaw }), signal: AbortSignal.timeout(60000) }).then(r => r.json());
+                if (_sfIsGasError(res)) throw new Error((res && res.message) || '건명 반영 실패');
+                items.forEach(it => { it.round = newRoundRaw; });
+            }
+
             _invalidateDataCache(); // 방금 고친 내용이 다음 재진입에서 옛 캐시로 되돌아가지 않게
             resultEl.textContent = `✓ ${items.length}개 품목에 적용되었습니다.`;
             setTimeout(async () => {
