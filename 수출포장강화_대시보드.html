@@ -10991,8 +10991,30 @@
             document.getElementById('pkgBulkPeType').value = '';
             document.getElementById('pkgBulkShipReadyChk').checked = false;
             document.getElementById('pkgBulkFeedback').textContent = '';
+            // 수주건명 변경 칸도 지난번 입력이 남아있지 않게 매번 닫힌 채로 리셋(요청, 2026-12-04).
+            document.getElementById('pkgBulkRoundInput').value = '';
+            document.getElementById('pkgBulkRoundWrap').style.display = 'none';
+            const _rBtn = document.getElementById('pkgBulkRoundBtn');
+            _rBtn.style.background = '#f8fafc'; _rBtn.style.color = '#475569'; _rBtn.style.borderColor = '#e2e8f0';
             _pkgRenderBulkStatusOpts();
             document.getElementById('pkgBulkModal').style.display = 'flex';
+        }
+        // "수주건명 변경" 버튼 — 누르면 입력칸이 펼쳐지고, 다시 누르면 접히면서
+        // 입력값을 비운다(요청, 2026-12-04: "진행상태 div 오른쪽에 수주건명 변경
+        // 버튼을 따로 제작").
+        function _pkgToggleBulkRoundInput() {
+            const wrap = document.getElementById('pkgBulkRoundWrap');
+            const btn = document.getElementById('pkgBulkRoundBtn');
+            const showing = wrap.style.display !== 'none';
+            if (showing) {
+                document.getElementById('pkgBulkRoundInput').value = '';
+                wrap.style.display = 'none';
+                btn.style.background = '#f8fafc'; btn.style.color = '#475569'; btn.style.borderColor = '#e2e8f0';
+            } else {
+                wrap.style.display = '';
+                document.getElementById('pkgBulkRoundInput').focus();
+                btn.style.background = 'rgba(2,132,199,.1)'; btn.style.color = '#0284c7'; btn.style.borderColor = 'rgba(2,132,199,.3)';
+            }
         }
 
         function pkgCloseBulkModal() {
