@@ -10476,33 +10476,48 @@
             const row = el && el.closest ? el.closest('[data-pkg-key]') : null;
             return row ? row.getAttribute('data-pkg-key') : null;
         }
-        // mode: 'add'(선택 추가) | 'remove'(선택 해제) — 드래그 시작 지점(anchor)이
-        // 그 순간 이미 선택돼 있었는지로 정한다(요청, 2026-12-05: "선택되있는 부분
-        // 누른상태에서 드래그 시 취소도 되어야해" — 엑셀의 드래그 선택/해제와 동일).
-        function _pkgExtendRangeSelection(anchorKey, targetKey, mode) {
-            const a = parseInt(anchorKey.split('_')[1], 10);
-            const b = parseInt(targetKey.split('_')[1], 10);
-            if (isNaN(a) || isNaN(b)) return false;
-            const lo = Math.min(a, b), hi = Math.max(a, b);
-            const adding = mode !== 'remove';
+        // 'pkg_' + i 형태 키에서 바로 인덱스를 뽑는다(QC와 달리 DOM 순서 조회가 필요없다).
+        function _pkgIndexFromKey(key) {
+            const idx = parseInt(key.split('_')[1], 10);
+            return isNaN(idx) ? -1 : idx;
+        }
+        // 엑셀/구글시트처럼 "실시간, 되돌림 가능"한 드래그 범위 재계산(요청, 2026-12-04:
+        // "누른상태로 아래로드래그하면선택 그대로 다시위로드래그하면취소"). 드래그 시작
+        // 시점의 선택 상태(state.originalSelected)를 스냅샷해두고, 지금까지 지나간 전체
+        // 구간([state.minIdx, state.maxIdx])을 매 이동마다 다시 계산한다: anchor~현재위치
+        // 구간 안이면 anchor의 반대값(추가 또는 해제)으로, 구간을 벗어나 되돌아간 자리는
+        // 원래(드래그 시작 전) 값으로 복원한다.
+        function _pkgApplyLiveDragRange(state, curIdx) {
+            state.minIdx = Math.min(state.minIdx, curIdx);
+            state.maxIdx = Math.max(state.maxIdx, curIdx);
+            const lo = Math.min(state.anchorIdx, curIdx), hi = Math.max(state.anchorIdx, curIdx);
             let changed = false;
-            for (let i = lo; i <= hi; i++) {
+            for (let i = state.minIdx; i <= state.maxIdx; i++) {
                 const k = 'pkg_' + i;
+                const inRange = i >= lo && i <= hi;
+                const desired = inRange ? !state.anchorWasSelected : state.originalSelected.has(k);
                 const has = _pkgSelectedKeys.has(k);
-                if (adding && !has) { _pkgSelectedKeys.add(k); changed = true; }
-                else if (!adding && has) { _pkgSelectedKeys.delete(k); changed = true; }
+                if (desired !== has) {
+                    if (desired) _pkgSelectedKeys.add(k); else _pkgSelectedKeys.delete(k);
+                    changed = true;
+                }
             }
             return changed;
         }
 
         // -- PC(마우스) --
-        let _pkgDragState = null; // { anchorKey, moved, mode }
+        let _pkgDragState = null; // { anchorKey, anchorIdx, anchorWasSelected, moved, minIdx, maxIdx, originalSelected }
         function _pkgRowMouseDown(key, ev) {
             if (ev.button !== 0) return; // 왼쪽 버튼만
             if (_pkgIsInteractiveTarget(ev.target)) return; // 바로수정/복사 등은 그대로 둔다
             ev.preventDefault(); // 브라우저 기본 텍스트 드래그선택(글자 파랗게 하이라이트) 방지
-            const mode = _pkgSelectedKeys.has(key) ? 'remove' : 'add';
-            _pkgDragState = { anchorKey: key, moved: false, mode: mode };
+            const anchorIdx = _pkgIndexFromKey(key);
+            if (anchorIdx === -1) return;
+            _pkgDragState = {
+                anchorKey: key, anchorIdx: anchorIdx, anchorWasSelected: _pkgSelectedKeys.has(key),
+                moved: false, minIdx: anchorIdx, maxIdx: anchorIdx,
+                originalSelected: new Set(_pkgSelectedKeys)
+            };
             document.body.style.userSelect = 'none';
             document.addEventListener('mousemove', _pkgDragMouseMove);
             document.addEventListener('mouseup', _pkgDragMouseUp);
@@ -10512,7 +10527,10 @@
             const overKey = _pkgRowKeyFromPoint(ev.clientX, ev.clientY);
             if (!overKey) return;
             if (overKey !== _pkgDragState.anchorKey) _pkgDragState.moved = true;
-            if (_pkgDragState.moved && _pkgExtendRangeSelection(_pkgDragState.anchorKey, overKey, _pkgDragState.mode)) renderTable();
+            if (!_pkgDragState.moved) return;
+            const curIdx = _pkgIndexFromKey(overKey);
+            if (curIdx === -1) return;
+            if (_pkgApplyLiveDragRange(_pkgDragState, curIdx)) renderTable();
         }
         function _pkgDragMouseUp(ev) {
             document.removeEventListener('mousemove', _pkgDragMouseMove);
@@ -10525,7 +10543,7 @@
         }
 
         // -- 모바일(터치) --
-        let _pkgTouchDragState = null; // { anchorKey, longPressed, startX, startY, timer, mode }
+        let _pkgTouchDragState = null; // { anchorKey, longPressed, startX, startY, timer, anchorIdx, anchorWasSelected, minIdx, maxIdx, originalSelected }
         let _pkgLastTouchHandledTime = 0;
         function _pkgCardClick(key) {
             if (Date.now() - _pkgLastTouchHandledTime < 600) return; // 터치가 방금 이미 처리함(합성 click 중복 방지)
@@ -10535,15 +10553,21 @@
             if (!ev.touches || !ev.touches.length) return;
             const t = ev.touches[0];
             if (_pkgTouchDragState && _pkgTouchDragState.timer) clearTimeout(_pkgTouchDragState.timer);
-            _pkgTouchDragState = { anchorKey: key, longPressed: false, startX: t.clientX, startY: t.clientY, timer: null, mode: 'add' };
+            const anchorIdx = _pkgIndexFromKey(key);
+            _pkgTouchDragState = {
+                anchorKey: key, longPressed: false, startX: t.clientX, startY: t.clientY, timer: null,
+                anchorIdx: anchorIdx, anchorWasSelected: _pkgSelectedKeys.has(key),
+                minIdx: anchorIdx, maxIdx: anchorIdx, originalSelected: null
+            };
             _pkgTouchDragState.timer = setTimeout(() => {
                 if (!_pkgTouchDragState || _pkgTouchDragState.anchorKey !== key) return;
                 _pkgTouchDragState.longPressed = true;
                 // 길게 눌러 시작한 카드가 그 순간 이미 선택돼 있었으면 이번 드래그는 "해제"로
-                // 동작한다(요청, 2026-12-05 — 엑셀 드래그 선택/해제와 동일한 방식, PC와 통일).
-                const mode = _pkgSelectedKeys.has(key) ? 'remove' : 'add';
-                _pkgTouchDragState.mode = mode;
-                if (mode === 'add') { _pkgSelectedKeys.add(key); } else { _pkgSelectedKeys.delete(key); }
+                // 동작한다 — 그 뒤로도 방향을 반대로 돌리면 지나온 자리는 드래그 시작 전
+                // 상태로 되돌아간다(엑셀/구글시트 방식, 요청 2026-12-04).
+                _pkgTouchDragState.originalSelected = new Set(_pkgSelectedKeys);
+                const desired = !_pkgTouchDragState.anchorWasSelected;
+                if (desired) { _pkgSelectedKeys.add(key); } else { _pkgSelectedKeys.delete(key); }
                 renderTable();
             }, 450);
         }
@@ -10559,7 +10583,10 @@
             }
             ev.preventDefault(); // 선택모드 진입 후엔 스크롤 대신 드래그선택으로 쓴다
             const overKey = _pkgRowKeyFromPoint(t.clientX, t.clientY);
-            if (overKey && _pkgExtendRangeSelection(_pkgTouchDragState.anchorKey, overKey, _pkgTouchDragState.mode)) renderTable();
+            if (!overKey) return;
+            const curIdx = _pkgIndexFromKey(overKey);
+            if (curIdx === -1) return;
+            if (_pkgApplyLiveDragRange(_pkgTouchDragState, curIdx)) renderTable();
         }
         function _pkgCardTouchEnd() {
             if (!_pkgTouchDragState) return;
