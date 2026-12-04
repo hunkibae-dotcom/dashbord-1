@@ -5360,7 +5360,11 @@
                 tr.style.cssText = 'border-bottom:1px solid #f1f5f9;transition:background .1s;cursor:pointer;' + (_baseBg ? `background:${_baseBg};` : '');
                 tr.onmouseenter = function(){ this.style.background = _isSelectedRow ? _selectedBg : (_isShipReadyRow ? _shipReadyBg : '#f8fafc'); };
                 tr.onmouseleave = function(){ this.style.background = _baseBg; };
-                tr.addEventListener('click', (ev) => _pkgHandleRowClick(_pkgKey, ev));
+                // 마우스로 누른 채 드래그하면 지나간 행이 전부 추가 선택된다(요청,
+                // 2026-12-04) — 기존 onclick 토글을 mousedown 기반으로 바꿔서 드래그/
+                // 단순클릭/Shift범위선택을 한 경로(_pkgRowMouseDown)에서 같이 처리한다.
+                tr.setAttribute('data-pkg-key', _pkgKey);
+                tr.addEventListener('mousedown', (ev) => _pkgRowMouseDown(_pkgKey, ev));
                 // CBM은 "같은 코드의 다른 차수들" 평균이 아니라 반드시 이 행 자신의 실제
                 // 규격이어야 한다 — CBM은 입고가 된 실제품(충주공장 재고/출고 완료)에만
                 // 의미가 있는, 수주마다 수기로 입력하는 값이라 코드가 같다고 같은 값일
