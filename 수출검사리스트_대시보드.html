@@ -5040,6 +5040,12 @@ function renderTopUndoneChart(data) {
           lbl.innerHTML = `${facName} · ${urgency}`;
           chip.classList.remove('hidden');
         }
+        // D-day 차트는 진행중(출고 전) 품목만 다루는데(matchRow의 ddayUrgencyFilter
+        // 분기가 source!=='archive'만 통과시킴), 시트 탭이 "출고항목"으로 좁혀져 있으면
+        // applyFilters()가 그 결과를 한 번 더 걸러 0건으로 보이는 문제가 있었다(요청,
+        // 2026-12-04 — 달력 조회와 같은 원인). 탭을 "전체"로 강제 전환한다.
+        sourceTab = 'all';
+        _qsUpdateSourceDropdownLabel();
         setFactoryTab(factory);
         applyFilters();
         setTimeout(() => document.getElementById('fRound')?.closest('.card')?.scrollIntoView({ behavior:'smooth', block:'start' }), 100);
