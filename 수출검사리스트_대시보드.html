@@ -3442,7 +3442,11 @@ function resetFilters() {
   document.getElementById('pieFilterChip')?.classList.add('hidden');
   document.getElementById('qualityFilterChip')?.classList.add('hidden');
   document.getElementById('dateFilterChip')?.classList.add('hidden');
-  applyFilters();
+  // 사업장/시트도 기본값(전체 / 검사항목)으로 되돌리고, 시트 기본값에 맞는 기본 정렬도
+  // 같이 되돌린다(요청, 2026-12-05).
+  factoryTab = 'all';
+  _qsUpdateFactoryDropdownLabel();
+  setSourceTab('active'); // 내부에서 tableSortKey/tableSortDir를 포장일/asc로 맞추고 applyFilters()까지 호출한다
 }
 
 // 예전엔 "전체/충주1공장/충주2공장" 버튼 3개를 각자 active 토글했는데, 제품검색 툴바
