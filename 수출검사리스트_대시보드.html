@@ -4286,7 +4286,7 @@ function _tblApplyRowSelectedStyle(row, selected) {
 // 누르고 뗀 단순 클릭(+Shift 범위선택)"인지 "다른 행으로 끌고 간 진짜 드래그"인지
 // 구분한다. 드래그로 확정되면 지나간 행을 전부 선택에 "추가"만 하고(제거는 안 함),
 // 단순 클릭이었으면 기존 _tblToggleRowSelect(토글/Shift 범위선택)로 그대로 처리한다.
-let _tblDragState = null; // { startKey, dragging, shiftKey }
+let _tblDragState = null; // { startKey, dragging, shiftKey, mode:'add'|'remove' }
 function _tblRowMouseDown(key, ev) {
   // 검사상태/블로킹 "바로수정" 칸, 복사 버튼 등 이미 event.stopPropagation()으로 행
   // 클릭과 분리돼 있는 요소 위에서 누르기 시작했으면 드래그선택 자체를 걸지 않는다 —
@@ -4294,7 +4294,11 @@ function _tblRowMouseDown(key, ev) {
   if (ev.target.closest('.tbl-qedit-td, input, select, button, a, .cursor-pointer')) return;
   if (ev.button !== 0) return; // 왼쪽 버튼만
   ev.preventDefault(); // 드래그 중 글자가 파랗게 같이 선택되는 브라우저 기본 동작을 막는다
-  _tblDragState = { startKey: key, dragging: false, shiftKey: ev.shiftKey };
+  // 드래그 시작 행이 "이미 선택돼 있었는지"로 이번 드래그가 선택인지 해제인지를 정한다
+  // (요청, 2026-12-05: "선택되있는 부분 누른상태에서 드래그 시 취소도 되어야해" — 엑셀의
+  // 드래그 선택/해제와 동일한 방식).
+  const mode = _tblSelectedKeys.has(key) ? 'remove' : 'add';
+  _tblDragState = { startKey: key, dragging: false, shiftKey: ev.shiftKey, mode: mode };
   document.addEventListener('mousemove', _tblRowMouseMove);
   document.addEventListener('mouseup', _tblRowMouseUp);
 }
@@ -4303,15 +4307,16 @@ function _tblKeyAtPoint(x, y) {
   const row = el && el.closest ? el.closest('#tableBody tr.tbl-row[data-tbl-key]') : null;
   return row ? row.getAttribute('data-tbl-key') : null;
 }
-function _tblDragSelectRange(fromKey, toKey) {
+function _tblDragSelectRange(fromKey, toKey, mode) {
   const rows = Array.from(document.querySelectorAll('#tableBody tr.tbl-row[data-tbl-key]'));
   const keys = rows.map(r => r.getAttribute('data-tbl-key'));
   const fromIdx = keys.indexOf(fromKey), toIdx = keys.indexOf(toKey);
   if (fromIdx === -1 || toIdx === -1) return;
   const lo = Math.min(fromIdx, toIdx), hi = Math.max(fromIdx, toIdx);
+  const adding = mode !== 'remove';
   for (let i = lo; i <= hi; i++) {
-    _tblSelectedKeys.add(keys[i]);
-    _tblApplyRowSelectedStyle(rows[i], true);
+    if (adding) _tblSelectedKeys.add(keys[i]); else _tblSelectedKeys.delete(keys[i]);
+    _tblApplyRowSelectedStyle(rows[i], adding);
   }
   _updateTblMultiBtn();
 }
@@ -4320,7 +4325,7 @@ function _tblRowMouseMove(ev) {
   const key = _tblKeyAtPoint(ev.clientX, ev.clientY);
   if (!key) return; // 포인터가 표 영역 밖으로 나가면 무시(마지막으로 유효했던 범위 유지)
   if (key !== _tblDragState.startKey) _tblDragState.dragging = true;
-  if (_tblDragState.dragging) _tblDragSelectRange(_tblDragState.startKey, key);
+  if (_tblDragState.dragging) _tblDragSelectRange(_tblDragState.startKey, key, _tblDragState.mode);
 }
 function _tblRowMouseUp(ev) {
   document.removeEventListener('mousemove', _tblRowMouseMove);
