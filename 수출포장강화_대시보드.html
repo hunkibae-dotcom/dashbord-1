@@ -15074,6 +15074,13 @@
             const fb = document.getElementById('pkgDetailFeedback');
             fb.textContent = ''; fb.style.color = '';
 
+            // 건명 입력칸이 아직 수정 중(체크 안 누름)이면 저장 전에 먼저 확정한다
+            // (요청, 2026-12-04 — "저장" 하나만 눌러도 입력 중이던 값이 반영돼야 한다).
+            if (document.getElementById('pkgRoundEditInput').style.display !== 'none') {
+                _pkgToggleRoundEdit();
+            }
+            const newRound = (_pkgRoundEditValue || '').trim();
+
             let newRegDate = (document.getElementById('pkgRegDate').value || '').trim();
             if (_pkgCurStatus === '포장완료' && !newRegDate) newRegDate = normalizeDate(new Date());
             const newArriveDate = (document.getElementById('pkgArriveDate').value || '').trim();
