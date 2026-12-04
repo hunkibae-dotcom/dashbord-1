@@ -7219,6 +7219,13 @@
         const ieRound = document.getElementById('ieRound');
         if (ieCode) ieCode.textContent = code;
         if (ieRound) ieRound.textContent = round;
+        // 건명 인라인 수정(요청, 2026-12-04, PC 웹과 동일) — 매번 열 때 보기모드로 리셋.
+        _ieRoundEditValue = round;
+        if (ieRound) ieRound.style.display = '';
+        const ieRoundEditInput0 = document.getElementById('ieRoundEditInput');
+        if (ieRoundEditInput0) ieRoundEditInput0.style.display = 'none';
+        const ieRoundEditBtn0 = document.getElementById('ieRoundEditBtn');
+        if (ieRoundEditBtn0) { ieRoundEditBtn0.innerHTML = '<i class="fa-solid fa-pen"></i>'; ieRoundEditBtn0.title = '건명 수정'; }
         if (item) {
             const ieColor = document.getElementById('ieColor');
             const ieCountry = document.getElementById('ieCountry');
