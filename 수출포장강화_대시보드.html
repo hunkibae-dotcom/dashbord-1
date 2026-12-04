@@ -2076,14 +2076,14 @@
         let _packingDateQtyMap = {};
         let _packingCatDateQtyMap = {}; // { 제품구분: { 'YYYY-MM-DD': qty } } — 호버 상세용
         let _packingLabelMeta = [];
-        // 정렬 상태 저장 변수 정의 (기본값 설정) — 예전엔 포장일(regDate) 내림차순을
-        // 기본값으로 썼는데, 포장일은 아직 포장 전인 신규 품목엔 빈 값이라 오히려 방금
-        // 들어온 신규 건이 맨 아래로 밀려났다(요청, 2026-10-29: "제품검색에서 보이는
-        // 리스트의 기본세팅은 실제 시트의 순서대로가면돼"). key를 비워두면 sortData()가
-        // 시트의 실제 등록 순서를 최신 행부터(originalIndex 역순) 보여준다.
+        // 정렬 상태 저장 변수 정의 (기본값 설정) — 2026-10-29엔 "시트 등록 순서대로"가
+        // 기본이었는데, 이후 2026-12-04 요청으로 "제품검색 기본 정렬은 상차일(최우선)·
+        // 납기일 오름차순(출고 탭만 반대로 내림차순)"으로 다시 바뀌었다. 초기값은
+        // 기본 탭인 "수출현황"(_activeSourceFilter='active') 기준 오름차순 — 실제 탭별
+        // 기본값 재적용은 setSourceFilter()가 맡는다.
         let sortConfig = {
-            key: null,
-            direction: 'none'
+            key: 'date',
+            direction: 'asc'
         };
 
         // 상세 뷰 정렬 상태 저장 변수 정의
