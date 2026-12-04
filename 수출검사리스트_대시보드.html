@@ -3467,6 +3467,12 @@ function _qsUpdateFactoryDropdownLabel() {
 function setSourceTab(tab) {
   sourceTab = tab;
   _qsUpdateSourceDropdownLabel();
+  // 시트를 바꿀 때마다 그 시트의 기본 정렬(포장일 1순위 + 납기일 2순위, 요청 2026-12-05)
+  // 로 다시 맞춘다 — 검사항목은 오름차순, 출고항목은 반대로 내림차순. 표 헤더를 직접
+  // 눌러 다른 정렬을 고른 건 이 "탭 전환" 시점에만 재설정되고, 그 외엔 그대로 유지된다.
+  tableSortKey = '포장일';
+  tableSortDir = (tab === 'archive') ? 'desc' : 'asc';
+  updateSortIcons('sortIcon', tableSortKey, tableSortDir);
   // 시트(진행중 리스트/출고완료 리스트)를 바꾸면 "진행" 칼럼 드롭다운도 그 시트에 있을 수
   // 있는 값만 남긴다(요청, 2026-10-21).
   _qcSyncInspectDropdownVisibility();
