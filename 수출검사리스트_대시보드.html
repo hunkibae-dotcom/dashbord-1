@@ -9494,6 +9494,12 @@ function _psOpenBulkEdit() {
 function _psCloseBulkEdit() {
   document.getElementById('psBulkModal').style.display = 'none';
 }
+// 더블클릭 = 선택 상태와 무관하게 그 품목의 단일 상세창을 바로 연다(요청, 2026-12-07).
+function _psOpenDetailDirect(mik) {
+  const item = window._mItemMap && window._mItemMap[mik];
+  if (!item) return;
+  openMItemDetail(mik);
+}
 function _psRenderBulkStatusBtns() {
   const wrap = document.getElementById('psBulkStatusBtns');
   if (!wrap) return;
