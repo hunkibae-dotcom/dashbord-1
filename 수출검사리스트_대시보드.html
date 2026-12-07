@@ -6958,6 +6958,22 @@ function _rpFindByKey(key) {
   }
   return _rpKeyIndex.get(key) || null;
 }
+// 버그 수정(요청, 2026-12-07: "웹에서 작성완료 처리한 품목이 앱에선 그대로 잔류") —
+// _miKey엔 수량이 포함되는데, 서버(보고서 시트)도 이 문자열 그대로를 행 식별자로 쓴다.
+// 그래서 같은 품목이라도 그 사이 수량이 바뀌면(부분입고 등) 키가 달라져 다른 기기에서
+// 받아온 "작성완료" 기록을 전혀 못 찾는다 — 건명+단품코드+색상(수량 제외)만으로
+// 유일하게 매칭되면 그 품목으로 대신 적용한다. 느슨한 키가 둘 이상과 겹치면(모호함)
+// 아예 매칭하지 않는다(엉뚱한 품목에 잘못 붙는 것보다 안전).
+let _rpLooseKeyIndex = null;
+function _rpLooseKeyOf(d) { return (d.건명||'') + '|' + (d.단품코드||'') + '|' + (d.색상||''); }
+function _rpBuildLooseKeyIndex() {
+  const list = [...allData, ...archiveRows];
+  const counts = new Map();
+  list.forEach(x => { const k = _rpLooseKeyOf(x); counts.set(k, (counts.get(k) || 0) + 1); });
+  const map = new Map();
+  list.forEach(x => { const k = _rpLooseKeyOf(x); if (counts.get(k) === 1) map.set(k, x); });
+  return map;
+}
 
 // 체크만 전부 해제한다 — 이미 등록된 사진/CBM/특이사항(_reportSelected)은 그대로 두고
 // _reportChecked만 비우므로, 대량 선택(예: 예전 전체선택 테스트로 남은 값)을 되돌릴 때도
