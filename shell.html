@@ -4248,6 +4248,18 @@
               </div>`;
         }).join('') + `</div>`;
         _sfRenderBulkPartialRows();
+        // 단일 수정창과 동일한 입고/일부입고/출고/피킹 이동 안내(요청, 2026-12-07).
+        const sfMigNote = document.getElementById('sfBulkMigrateNote');
+        if (sfMigNote) {
+            const isMig = ['입고','일부입고','출고','피킹'].includes(_sfBulkStatus);
+            if (isMig) {
+                sfMigNote.style.display = '';
+                const destLabel = (_sfBulkStatus === '입고' || _sfBulkStatus === '일부입고') ? '충주공장 재고' : '출고 완료';
+                sfMigNote.textContent = `적용을 누르면 선택한 품목 전부가 "${destLabel}"로 실제 이동됩니다 (${_sfBulkStatus})`;
+            } else {
+                sfMigNote.style.display = 'none';
+            }
+        }
     }
     function _sfToggleBulkStatusGroup(key) {
         _sfBulkStatusOpenGroup = (_sfBulkStatusOpenGroup === key) ? null : key;
@@ -7981,6 +7993,7 @@
             <span id="ieStatusChangedDate" style="font-size:10px;color:var(--label);font-family:monospace;"></span>
           </div>
           <div id="ieStatusOpts"></div>
+          <div id="ieMigrateNote" style="display:none;margin-top:9px;font-size:11px;font-weight:700;color:#FF9100;background:rgba(255,145,0,.1);border:1px solid rgba(255,145,0,.3);border-radius:8px;padding:7px 9px;"></div>
         </div>
         <div style="flex:1;min-width:0;background:rgba(0,230,118,.08);border:1.5px solid rgba(0,230,118,.3);border-radius:14px;padding:14px;">
           <div style="font-size:11px;font-weight:700;color:var(--label);letter-spacing:.04em;margin-bottom:10px;">&nbsp;</div>
