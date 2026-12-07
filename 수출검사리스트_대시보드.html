@@ -5698,6 +5698,7 @@ function _rpAllFactoryUrls() {
 async function _rpFetchSharedReportData() {
   const urls = _rpAllFactoryUrls();
   let changed = false;
+  let looseIndex = null; // 정확한 키로 못 찾았을 때만 필요해서 한 번만, 지연 생성
   await Promise.all(urls.map(async (url) => {
     try {
       const res = await fetch(url + '?' + new URLSearchParams({ action: 'getReportData' }), { signal: AbortSignal.timeout(15000) });
@@ -5705,15 +5706,24 @@ async function _rpFetchSharedReportData() {
       if (json.status !== 'success' || !json.items) return;
       Object.keys(json.items).forEach(key => {
         const remote = json.items[key];
-        const item = _rpFindByKey(key);
+        let item = _rpFindByKey(key);
+        if (!item) {
+          // 정확한 키(수량 포함)로 못 찾았다 — 수량이 그 사이 바뀌었을 수 있으니 건명+
+          // 단품코드+색상만으로 다시 찾아본다(위 _rpBuildLooseKeyIndex 주석 참고).
+          if (!looseIndex) looseIndex = _rpBuildLooseKeyIndex();
+          item = looseIndex.get((remote.건명||'') + '|' + (remote.단품코드||'') + '|' + (remote.색상||'')) || null;
+        }
         if (!item) return; // 지금 화면에 없는(이관/삭제된) 품목은 건너뛴다
-        if (_rpDirtyMetaKeys.has(key)) return; // 서버가 아직 못 받아간 내 변경이 있으면 무조건 보호
-        const localUpdatedAt = (_reportSelected[key] && _reportSelected[key]._updatedAt) || 0;
+        // 느슨한 매칭으로 찾았으면 이 품목의 "지금" 키(새 수량 기준)로 적용해야, 이후
+        // 저장(_rpSyncMetaToServer)도 그 키로 나가서 다음부터는 서버·화면이 다시 맞는다.
+        const localKey = _miKey(item);
+        if (_rpDirtyMetaKeys.has(localKey)) return; // 서버가 아직 못 받아간 내 변경이 있으면 무조건 보호
+        const localUpdatedAt = (_reportSelected[localKey] && _reportSelected[localKey]._updatedAt) || 0;
         if (remote.updatedAt && remote.updatedAt <= localUpdatedAt) return; // 내 로컬이 더 최신
         // 체크 여부는 새로고침해도 유지하지 말고 매번 0개로 시작하라는 요청이라, 여기서는
         // _rpEnsureSelected(체크까지 같이 켜버림) 대신 _rpEnsureRecord로 항목만 만든다.
-        _rpEnsureRecord(key);
-        const sel = _reportSelected[key];
+        _rpEnsureRecord(localKey);
+        const sel = _reportSelected[localKey];
         if (!sel) return;
         sel.hasHardware = remote.hasHardware === true;
         sel.written = remote.written === true;
