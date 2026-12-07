@@ -3835,8 +3835,11 @@ function renderTable(data) {
     // 추가 선택되게 한다(요청, 2026-12-05) — onclick 대신 mousedown으로 시작해서
     // document 레벨 mousemove/mouseup으로 드래그 여부까지 같이 판단한다(_tblRowMouseDown).
     const rowMouseDown = `_tblRowMouseDown('${miKey.replace(/'/g, "\\'")}', event)`;
+    // 더블클릭하면 선택 상관없이 바로 그 품목의 상세 수정창을 연다(요청, 2026-12-07:
+    // "해당품목을 더블클릭 시 품목수정창이 바로나오게 해줘").
+    const rowDblClick = `_tblOpenDetailDirect('${miKey.replace(/'/g, "\\'")}')`;
     const firstCell = `<td class="py-2.5 pr-3 text-slate-400">${(_tblPage - 1) * TBL_PAGE_SIZE + i + 1}</td>`;
-    return `<tr class="tbl-row${isSelected ? ' tbl-row-selected' : ''}" data-tbl-key="${attrKey}" onmousedown="${rowMouseDown}" style="cursor:pointer;${rowBg}">
+    return `<tr class="tbl-row${isSelected ? ' tbl-row-selected' : ''}" data-tbl-key="${attrKey}" onmousedown="${rowMouseDown}" ondblclick="${rowDblClick}" style="cursor:pointer;${rowBg}">
       ${firstCell}
       <td class="py-2.5 pr-3">
         <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${factoryBadgeCls}">${d.공장명}</span>
