@@ -4422,17 +4422,19 @@
 
             _invalidateDataCache(); // 방금 고친 내용이 다음 재진입에서 옛 캐시로 되돌아가지 않게
             resultEl.textContent = `✓ ${items.length}개 품목에 적용되었습니다.`;
-            setTimeout(async () => {
-                _sfCloseBulkEdit();
-                _sfSelected.clear();
-                if (migrated) {
-                    // 수출현황→충주공장재고(입고) 또는 →출고완료(출고/피킹)로 실제 행이
-                    // 옮겨갔으므로, 서버에서 다시 받아와야 정확히 보인다.
-                    await loadData(true);
-                }
-                runSearch();
-                renderAll();
-            }, 600);
+            // 읽기용으로만 넣어뒀던 불필요한 지연은 없앴다(요청, 2026-12-07: "선딜레이없이
+            // 바로 바뀌어야") — 이동(입고/출고 등)이 없으면 위에서 이미 items 배열을 직접
+            // 고쳐뒀으니 그 즉시 화면을 다시 그린다.
+            _sfCloseBulkEdit();
+            _sfSelected.clear();
+            if (migrated) {
+                // 수출현황→충주공장재고(입고) 또는 →출고완료(출고/피킹)로 실제 행이
+                // 옮겨갔으므로, 서버에서 다시 받아와야 정확히 보인다(이 부분만 불가피하게
+                // 서버 재조회를 기다린다).
+                await loadData(true);
+            }
+            runSearch();
+            renderAll();
         } catch (e) {
             resultEl.textContent = '처리 실패: ' + (e.message || '오류');
         } finally {
