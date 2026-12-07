@@ -4250,6 +4250,14 @@ function tblOpenBulkEditFromSelection() {
   renderTable(displayedRows || []);
   openTblBulkEditModal();
 }
+// 더블클릭 = 선택 상태와 무관하게 그 품목의 단일 상세창을 바로 연다(요청, 2026-12-07).
+function _tblOpenDetailDirect(miKey) {
+  const item = window._mItemByMiKey && window._mItemByMiKey[miKey];
+  if (!item) return;
+  if (!window._mItemMap) window._mItemMap = {};
+  window._mItemMap['__tmp_tbl_edit__'] = item;
+  openMItemDetail('__tmp_tbl_edit__');
+}
 // 선택 개수에 따라 "전체선택"/"전체해제" 버튼 라벨을 맞춘다(지금 필터링된 전체
 // displayedRows 기준으로 "전부 선택됐는지" 판단 — 페이지네이션과 무관).
 function _updateTblMultiBtn() {
