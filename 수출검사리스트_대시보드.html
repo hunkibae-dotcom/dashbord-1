@@ -9650,7 +9650,8 @@ function renderProductSearchResults(results) {
     // 표시를 살짝해주면"). 아직 한 번도 반영된 적 없으면(빈 값) 툴팁 자체를 안 띄운다.
     const key = _psItemKey(d);
     const selected = _psSelected.has(key);
-    return `<tr class="tbl-row" data-ps-key="${_jsAttr(key)}" onmousedown="_psRowMouseDown('${_jsAttr(key)}', event)" style="cursor:pointer;background:${selected ? 'rgba(109,92,232,.14)' : ''};">
+    // 더블클릭하면 선택 상관없이 바로 상세 수정창을 연다(요청, 2026-12-07).
+    return `<tr class="tbl-row" data-ps-key="${_jsAttr(key)}" onmousedown="_psRowMouseDown('${_jsAttr(key)}', event)" ondblclick="_psOpenDetailDirect('${mik}')" style="cursor:pointer;background:${selected ? 'rgba(109,92,232,.14)' : ''};">
       <td class="py-2.5 pr-3"><span class="pill ${statusCls}"${_qcProgressHoverAttrs(d)}>${statusLabel}</span></td>
       <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${blockCls}">${d.블로킹 === '-' ? '—' : _qcBlockingLabel(d.블로킹)}</span></td>
       <td class="py-2.5 pr-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${factoryBadgeCls}">${d.공장 === 'cj1' ? '충주1' : '충주2'}</span></td>
