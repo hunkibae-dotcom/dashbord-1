@@ -5482,7 +5482,7 @@
                 // event.stopPropagation()으로 자기 클릭이 카드 전체 클릭으로 안 번지게
                 // 이미 막아뒀다.
                 cardHtmlParts.push(`
-                    <div class="bg-darkBg/40 border border-borderSlate/40 rounded-xl p-3 flex flex-col gap-2" data-pkg-key="${_pkgKey}" onclick="_pkgCardClick('${_pkgKey}')" ontouchstart="_pkgCardTouchStart('${_pkgKey}', event)" ontouchmove="_pkgCardTouchMove(event)" ontouchend="_pkgCardTouchEnd(event)" style="cursor:pointer;${_isSelectedRow ? `background:${_selectedBg};` : ''}">
+                    <div class="bg-darkBg/40 border border-borderSlate/40 rounded-xl p-3 flex flex-col gap-2" data-pkg-key="${_pkgKey}" onclick="_pkgCardClick('${_pkgKey}')" ondblclick="openPkgItemDetail('${_pkgKey}')" ontouchstart="_pkgCardTouchStart('${_pkgKey}', event)" ontouchmove="_pkgCardTouchMove(event)" ontouchend="_pkgCardTouchEnd(event)" style="cursor:pointer;${_isSelectedRow ? `background:${_selectedBg};` : ''}">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-mono font-semibold text-[15px]" style="color:#334155;cursor:pointer;" onclick="event.stopPropagation();copyCellText('${_jsAttr(item.code)}', event)">${item.code}</span>
                             <span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle}white-space:nowrap;">${item.statusLabel || item.status}</span>
