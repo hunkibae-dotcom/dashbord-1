@@ -7241,11 +7241,19 @@
     // 파렛트 분할로 code+round+color까지 완전히 똑같은 행이 2개 이상이면, 이게 없을 땐
     // 제품검색에서 어느 카드를 눌러도 항상 "첫 번째" 행만 열려서 두 번째 행은 따로 열어
     // 고칠 방법이 없었다("2번 항목을 눌러도 같은 화면이 뜬다"는 신고).
-    function openItemEdit(code, round, color, sheetRow) {
+    // 버그 수정(요청, 2026-12-07: "실제데이터랑 맞지않는 부분을 발견했는데... 충주1제품이라고
+    // 표기되어있는데 실제로는 충주2제품") — code+round+color만으로는 같은 건명 안에
+    // 충주1/충주2에서 동시에 같은 코드를 생산하는 경우를 구분하지 못해, 엉뚱한 공장의
+    // 품목을 집어서 보여주고 있었다. div(제품구분, 충주1제품/충주2제품)까지 같이 넘겨서
+    // 정확히 그 공장 행만 찾게 한다. sheetRow도 source를 같이 안 넘기면(예: "수출 현황"
+    // 품목인데 우연히 같은 행 번호의 "충주공장 재고" 품목을 집는 식으로) 전혀 다른 시트의
+    // 전혀 다른 품목을 잘못 집을 수 있어 source도 같이 받는다.
+    function openItemEdit(code, round, color, sheetRow, div, source) {
         _ieCode = code; _ieRound = round; _ieColor = color || '';
-        const item = (sheetRow ? allData.find(d => d.source === 'stock' && d._sheetRow === sheetRow) : null) || allData.find(d =>
+        const item = (sheetRow && source ? allData.find(d => d.source === source && d._sheetRow === sheetRow) : null) || allData.find(d =>
             (d.code||'').toUpperCase() === (code||'').toUpperCase() && (d.round||'') === round &&
-            (color === undefined || (d.color||'') === color)
+            (color === undefined || (d.color||'') === color) &&
+            (div === undefined || (d.div||'') === div)
         );
         const ieCode = document.getElementById('ieCode');
         const ieRound = document.getElementById('ieRound');
