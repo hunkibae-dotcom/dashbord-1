@@ -4908,7 +4908,12 @@
             const clickHandler = `_sfToggleItem('${key.replace(/'/g,"\\'")}')`;
             // data-sf-key: 길게 누른 뒤 드래그로 여러 카드를 한 번에 선택하는 기능
             // (_sfSetupDragSelect)이 이 속성으로 카드를 찾는다(요청, 2026-12-04).
-            return `<div onclick="${clickHandler}" data-sf-key="${key.replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
+            // 더블클릭하면 선택 상관없이 바로 상세 수정창을 연다(요청, 2026-12-07).
+            const _sfRow = d.source === 'stock' ? (d._sheetRow || '') : '';
+            const _sfDiv = (d.div||'').replace(/'/g,"\\'");
+            const _sfSrc = (d.source||'').replace(/'/g,"\\'");
+            const dblClickHandler = `openItemEdit('${(d.code||'').replace(/'/g,"\\'")}','${(d.round||'').replace(/'/g,"\\'")}','${(d.color||'').replace(/'/g,"\\'")}',${_sfRow || 'null'},'${_sfDiv}','${_sfSrc}')`;
+            return `<div onclick="${clickHandler}" ondblclick="${dblClickHandler}" data-sf-key="${key.replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
                 <div style="width:50px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
                     <span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:${sc}22;color:${sc};white-space:nowrap;">${d.status||'-'}</span>
                     <span style="font-size:9.5px;font-weight:700;color:${_pv?'#A855F7':'var(--label)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50px;">${_pv||'—'}</span>
