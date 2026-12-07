@@ -9683,7 +9683,7 @@ function renderProductSearchResults(results) {
     const key = _psItemKey(d);
     const selected = _psSelected.has(key);
     const rowBg = selected ? 'rgba(109,92,232,.14)' : (idx % 2 === 1 ? 'var(--input-bg)' : 'transparent');
-    return `<div data-ps-key="${_jsAttr(key)}" data-ps-idx="${idx}" onclick="_psCardClick('${_jsAttr(key)}')" ontouchstart="_psCardTouchStart('${_jsAttr(key)}', event)" ontouchmove="_psCardTouchMove(event)" ontouchend="_psCardTouchEnd(event)" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
+    return `<div data-ps-key="${_jsAttr(key)}" data-ps-idx="${idx}" onclick="_psCardClick('${_jsAttr(key)}')" ondblclick="_psOpenDetailDirect('${mik}')" ontouchstart="_psCardTouchStart('${_jsAttr(key)}', event)" ontouchmove="_psCardTouchMove(event)" ontouchend="_psCardTouchEnd(event)" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
       <div style="width:50px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
         <span class="pill ${statusCls}" style="font-size:9.5px;white-space:nowrap;"${_qcProgressHoverAttrs(d)}>${statusLabel}</span>
         <span style="font-size:9.5px;font-weight:700;color:${facColor};">${d.공장 === 'cj1' ? '충주1' : '충주2'}</span>
