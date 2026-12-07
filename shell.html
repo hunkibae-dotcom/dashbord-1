@@ -7474,6 +7474,21 @@
                 </div>
               </div>`;
         }).join('') + `</div>`;
+        // 입고/일부입고/출고/피킹은 단순 필드 수정이 아니라 수출현황→충주공장재고/출고완료로
+        // 행이 실제로 "이동"하는 작업이다 — 앱에선 이 사실을 알려주는 표시가 전혀 없어서
+        // "실제로 입고처리가 될지 모르겠다"는 신고가 있었다(요청, 2026-12-07). PC 웹의
+        // 바로수정 확인창과 같은 문구를 저장 버튼을 누르기 전에 미리 보여준다.
+        const ieMigNote = document.getElementById('ieMigrateNote');
+        if (ieMigNote) {
+            const isMig = ['입고','일부입고','출고','피킹'].includes(_ieCurStatus) && _ieCurStatus !== _ieOrigStatus;
+            if (isMig) {
+                ieMigNote.style.display = '';
+                const destLabel = (_ieCurStatus === '입고' || _ieCurStatus === '일부입고') ? '충주공장 재고' : '출고 완료';
+                ieMigNote.textContent = `저장을 누르면 "${destLabel}"로 실제 이동됩니다 (${_ieCurStatus})`;
+            } else {
+                ieMigNote.style.display = 'none';
+            }
+        }
     }
 
     function _ieToggleStatusPanel(key) {
