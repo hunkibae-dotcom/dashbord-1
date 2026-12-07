@@ -5385,6 +5385,8 @@
                 // 단순클릭/Shift범위선택을 한 경로(_pkgRowMouseDown)에서 같이 처리한다.
                 tr.setAttribute('data-pkg-key', _pkgKey);
                 tr.addEventListener('mousedown', (ev) => _pkgRowMouseDown(_pkgKey, ev));
+                // 더블클릭 = 선택 상태와 무관하게 그 품목의 단일 상세창을 바로 연다(요청, 2026-12-07).
+                tr.addEventListener('dblclick', () => openPkgItemDetail(_pkgKey));
                 // CBM은 "같은 코드의 다른 차수들" 평균이 아니라 반드시 이 행 자신의 실제
                 // 규격이어야 한다 — CBM은 입고가 된 실제품(충주공장 재고/출고 완료)에만
                 // 의미가 있는, 수주마다 수기로 입력하는 값이라 코드가 같다고 같은 값일
