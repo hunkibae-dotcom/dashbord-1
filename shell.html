@@ -397,24 +397,25 @@
                 </div>
             </div>
 
-            <!-- 금일 작업 인원 -->
-            <div class="card" onclick="openWorkCardActions()" style="position:relative;overflow:hidden;cursor:pointer;">
-                <span class="card-icon" style="color:#00B0FF;"><i class="fa-solid fa-users"></i></span>
-                <div class="label">금일 작업</div>
-                <div style="margin-top:12px;">
-                    <div style="display:flex;align-items:baseline;gap:6px;">
-                        <span id="kpiWorkers" class="kpi-num" style="color:#00B0FF;">—</span>
-                        <span class="kpi-unit">명</span>
+            <!-- 수출 일정 달력(요청, 2026-12-09: "우상단에 금일 작업카드는 쓸모없으니
+                 없애고 그자리에 달력이... 꺼내서 우상단에 배치해줘") — 아래 슬라이드
+                 카드 안에 있던 "수출 일정 달력"을 그대로 꺼내 이 자리로 옮겼다. id/렌더
+                 함수(miniCalMonthLabel/miniCalGrid/miniCalMoveMonth/renderMiniScheduleCalendar)는
+                 전부 그대로 재사용 — 달력 자체 로직은 안 바뀜. -->
+            <div class="card" onclick="openScheduleCalendar()" style="position:relative;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div style="font-size:12px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;">
+                        <i class="fa-solid fa-calendar-days" style="color:#00E676;font-size:11px;flex-shrink:0;"></i> <span id="miniCalMonthLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">-</span>
                     </div>
-                    <div style="margin-top:4px;font-size:11px;color:var(--text-sub);">작업 인원</div>
+                    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                        <button onclick="event.stopPropagation();miniCalMoveMonth(-1)" style="-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:7px;border:1px solid var(--border);background:var(--icon-bg);color:var(--text-sub);font-size:11px;cursor:pointer;-webkit-tap-highlight-color:transparent;">‹</button>
+                        <button onclick="event.stopPropagation();miniCalMoveMonth(1)" style="-webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:7px;border:1px solid var(--border);background:var(--icon-bg);color:var(--text-sub);font-size:11px;cursor:pointer;-webkit-tap-highlight-color:transparent;">›</button>
+                    </div>
                 </div>
-                <div class="divider"></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-                    <div style="font-size:10px;color:var(--label);display:flex;align-items:center;gap:4px;overflow:hidden;min-width:0;">
-                        <i class="fa-solid fa-link" style="font-size:8px;flex-shrink:0;"></i>
-                        <span id="kpiWorkerNames" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">용역 요청현황 연동</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right" style="font-size:9px;color:var(--label);flex-shrink:0;"></i>
+                <div id="miniCalGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-top:9px;flex:1;"></div>
+                <div style="display:flex;gap:8px;font-size:9px;color:var(--label);margin-top:6px;">
+                    <span style="display:flex;align-items:center;gap:3px;"><span style="width:5px;height:5px;border-radius:50%;background:#38BDF8;display:inline-block;"></span>상차</span>
+                    <span style="display:flex;align-items:center;gap:3px;"><span style="width:5px;height:5px;border-radius:50%;background:#F87171;display:inline-block;"></span>납기</span>
                 </div>
             </div>
         </div>
