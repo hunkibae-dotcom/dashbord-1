@@ -12130,7 +12130,14 @@
                     const key = _pkgNewKey(it);
                     const checked = _pkgNewSelected.has(key) ? 'checked' : '';
                     const productType = _pkgProductTypeOf(it);
-                    const tagsHtml = _pkgChangeTags(it).map(t => `<span style="font-size:10px;font-weight:800;padding:1.5px 7px;border-radius:6px;${t === 'new' ? 'background:#dcfce7;color:#15803d;' : 'background:#fef9c3;color:#a16207;'}">${PKG_TAG_LABELS[t] || t}</span>`).join(' ');
+                    const _pkgTagStyle = { new: 'background:#dcfce7;color:#15803d;', due: 'background:#fef9c3;color:#a16207;', ship: 'background:#e0f2fe;color:#0369a1;', reuse: 'background:#f3e8ff;color:#7e22ce;' };
+                    const tagsHtml = _pkgChangeTags(it).map(t => `<span style="font-size:10px;font-weight:800;padding:1.5px 7px;border-radius:6px;${_pkgTagStyle[t] || 'background:#f1f5f9;color:#475569;'}">${PKG_TAG_LABELS[t] || t}</span>`).join(' ');
+                    // 재고활용 이력 — "어떤품목이 기존 어떤재고에서 몇개가 재고활용이 되었다"를
+                    // 간단히 한 줄로 보여준다(요청, 2026-12-08).
+                    const reuseInfo = _pkgReuseNoteInfo(it);
+                    const reuseDetailHtml = reuseInfo
+                        ? `<div style="font-size:11px;color:#7e22ce;background:#faf5ff;border:1px solid #e9d5ff;border-radius:7px;padding:4px 8px;margin-top:2px;">재고활용 ${reuseInfo.total}EA 사용${reuseInfo.fromLabel ? ' · 원본: ' + reuseInfo.fromLabel : ' · 원본 기록 없음(이전 방식으로 적용됨)'}</div>`
+                        : '';
                     const shipDateNorm = normalizeDate(it.date);
                     const shipDateShown = shipDateNorm !== '-' ? shipDateNorm : '';
                     const editingShip = _pkgNewShipDateEditKey === key;
