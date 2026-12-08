@@ -7962,6 +7962,14 @@
             const _clr = id => { const el = document.getElementById(id); if (el) el.value = ''; };
             _clr('roundFilter'); _clr('productCodeFilter'); _clr('colorFilter'); _clr('palletFilter'); _clr('noteFilter');
             _clr('startDateFilter'); _clr('endDateFilter');
+            // 버그 수정(요청, 2026-12-08: "건명이나 다른 필터링이 되어있는 상태에서
+            // 초기화버튼을눌렀을때 필터링한 부분도 초기화가 되어야하는데 반응이없고") —
+            // 위 입력칸들과 별개로, 건명/제품코드 등 칼럼 제목의 구글시트 스타일 체크박스
+            // 필터(_pkgModalColFilters.main)는 지금까지 초기화 대상에서 빠져있었다 —
+            // 입력칸은 비워져도 이 필터가 그대로 남아있어 표 결과가 그대로였다.
+            _pkgModalColFilters.main = {};
+            _pkgColFilterOpenKey = null;
+            _pkgColFilterDraft = null;
             // 날짜 기준 탭 초기화 — 선택 없음
             _webDateField = '';
             ['wdfDate','wdfDue','wdfArrive','wdfReg'].forEach(id => {
