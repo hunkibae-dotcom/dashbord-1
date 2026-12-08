@@ -12056,12 +12056,20 @@
                 }).then(r => r.json());
                 if (_pkgIsGasError(res)) throw new Error((res && res.message) || '상차일 저장 실패');
                 it.date = newDate;
+                it.shipChanged = true; // "상차변경" 배지를 다음 새로고침 전에도 바로 보여줌
                 Object.keys(datasetMap).forEach(k => {
                     if (!k.includes('수출 현황')) return;
                     (datasetMap[k] || []).forEach(x => { if (_pkgNewKey(x) === key) x.date = newDate; });
                 });
                 _pkgNewShipDateEditKey = null;
                 renderPkgNewList();
+                // 실제 값 저장은 이미 끝났으니 화면은 안 기다리고 바로 갱신하고, "상차변경"
+                // 표시(G열 노란 배경)는 서버에 백그라운드로 조용히 남긴다(요청, 2026-12-08).
+                fetch(gasUrl, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'pkgMarkShipDateChanged', code: it.code, round: it.round, color: _pkgNormColor(it.color) }),
+                    signal: AbortSignal.timeout(15000)
+                }).catch(e => console.error('상차변경 표시 실패:', e));
             } catch (e) {
                 if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = '오류: ' + e.message; }
             }
