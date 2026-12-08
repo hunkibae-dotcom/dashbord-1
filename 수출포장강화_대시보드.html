@@ -11068,18 +11068,42 @@
         function _pkgIsDueChangedItem(it) {
             return !!(it && it.dueChanged) && it._pkgOrigin === 'export';
         }
-        const PKG_TAG_LABELS = { new: '신규', due: '납기변경' };
+        // 상차변경(G열 노란 배경, pkgMarkShipDateChanged가 "확인" 탭의 상차일 지정/수정
+        // 때만 표시) — 요청, 2026-12-08: "상차일이 없었는데 생겼거나 있는데 바뀌었거나".
+        function _pkgIsShipDateChangedItem(it) {
+            return !!(it && it.shipChanged) && it._pkgOrigin === 'export';
+        }
+        // 재고활용 적용 이력(비고란 "N EA 재고활용 적용됨(원본: 건명 NEA, ...) 회수시
+        // -해주세요." 패턴) — 어떤 품목이 기존 어떤 재고에서 몇 개를 가져다 썼는지
+        // 그대로 파싱해서 보여준다(요청, 2026-12-08). 이 변경 전에 이미 적용된 옛
+        // 기록("원본: ..." 없이 "N EA 재고활용 적용됨 회수시 -해주세요."만 있는 경우)도
+        // 계속 인식하되, 그땐 원본 내역만 "확인 불가"로 표시한다.
+        function _pkgReuseNoteInfo(it) {
+            const note = ((it && it.note) || '').toString();
+            const m = note.match(/^(\d+(?:\.\d+)?)\s*EA\s*재고활용\s*적용됨(?:\(원본:\s*([^)]*)\))?/);
+            if (!m) return null;
+            return { total: parseFloat(m[1]) || 0, fromLabel: m[2] ? m[2].trim() : '' };
+        }
+        function _pkgIsReusedItem(it) {
+            return _pkgReuseNoteInfo(it) !== null;
+        }
+        const PKG_TAG_LABELS = { new: '신규', due: '납기변경', ship: '상차변경', reuse: '재고활용' };
         function _pkgChangeTags(it) {
             const tags = [];
             if (_pkgIsNewItem(it)) tags.push('new');
             if (_pkgIsDueChangedItem(it)) tags.push('due');
+            if (_pkgIsShipDateChangedItem(it)) tags.push('ship');
+            if (_pkgIsReusedItem(it)) tags.push('reuse');
             return tags;
         }
         function _pkgNewKey(it) {
             return (it.code || '').toString().toUpperCase() + '|' + (it.round || '') + '|' + _pkgNormColor(it.color);
         }
         function refreshPkgNewCard(rawData) {
-            window._pkgNewList = (rawData || []).filter(it => _pkgIsNewItem(it) || _pkgIsDueChangedItem(it));
+            // 재고활용이 적용된 품목은 비고가 "신규"에서 바뀌어 원래는 이 목록에서
+            // 빠졌는데, 그 이력도 "확인" 탭에서 계속 보이게 해달라는 요청(2026-12-08)으로
+            // 재고활용 이력이 있는 품목도 같이 포함한다.
+            window._pkgNewList = (rawData || []).filter(it => _pkgIsNewItem(it) || _pkgIsDueChangedItem(it) || _pkgIsReusedItem(it));
             const el = document.getElementById('pkgNewCardCnt-confirm');
             if (el) el.textContent = window._pkgNewList.length;
             // 미구성 품목/유형 선택은 상세스펙(_pkgServerSpecMap) 기준이라 신규 목록과
