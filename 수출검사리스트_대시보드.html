@@ -3441,6 +3441,14 @@ function resetFilters() {
   ['fRound','fCode','fColor','fPacker','qStartDateFilter','qEndDateFilter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   setQcDateField('');
   setColInspect('');
+  // 버그 수정(요청, 2026-12-08: "건명이나 다른 필터링이 되어있는 상태에서 초기화버튼을
+  // 눌렀을때 필터링한 부분도 초기화가 되어야하는데 반응이없고") — 위 입력칸과 별개로,
+  // 건명/단품코드/납기일 등 칼럼 제목의 구글시트 스타일 체크박스 필터(_qcModalColFilters.main)는
+  // 지금까지 초기화 대상에서 빠져있었다 — 입력칸은 비워져도 이 필터가 그대로 남아있어
+  // 표 결과가 그대로였다.
+  _qcModalColFilters.main = { factory: null, round: null, code: null, bom: null, 납기일: null, 포장일: null, 검사일: null };
+  _qcColFilterOpenKey = null;
+  _qcColFilterDraft = null;
   blockingColFilters = new Set(QC_BLOCKING_VALUES);
   _qcUpdateBlockingColLabel();
   ddayUrgencyFilter = null;
