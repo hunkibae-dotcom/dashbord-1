@@ -9941,17 +9941,19 @@ async function qcRunExport(format, orientation) {
 // exportTableData()가 쓰던 것과 동일, 검사상태 칸 색깔은 이 파일의 기존 상태별 배지
 // 색상(statusCls/pill-* 클래스, 104~111번째 줄 CSS)과 맞췄다.
 const QC_EXPORT_COLS = [
-  { label: '공장', width: '8%', align: 'center', get: d => d.공장명 },
-  { label: '건명', width: '16%', align: 'left', wrap: true, get: d => d.건명 },
-  { label: '단품코드', width: '10%', align: 'left', get: d => d.단품코드 },
-  { label: '단품명칭', width: '16%', align: 'left', get: d => d.단품명칭 },
-  { label: '색상', width: '6%', align: 'center', get: d => d.색상 },
+  { label: '공장', width: '7%', align: 'center', get: d => d.공장명 },
+  { label: '건명', width: '14%', align: 'left', wrap: true, get: d => d.건명 },
+  { label: '단품코드', width: '9%', align: 'left', get: d => d.단품코드 },
+  { label: '단품명칭', width: '14%', align: 'left', get: d => d.단품명칭 },
+  { label: '색상', width: '5%', align: 'center', get: d => d.색상 },
   { label: '수량', width: '5%', align: 'right', get: d => d.수량 },
-  { label: 'BOM', width: '6%', align: 'center', get: d => d.BOM },
-  { label: '납기일', width: '9%', align: 'center', get: d => d.납기일 },
-  { label: '포장일', width: '8%', align: 'center', get: d => d.포장일 },
-  { label: '검사일', width: '8%', align: 'center', get: d => d.검사일 },
-  { label: '검사상태', width: '8%', align: 'center', isStatus: true, get: d => d.검사 },
+  { label: 'BOM', width: '5%', align: 'center', get: d => d.BOM },
+  { label: '납기일', width: '8%', align: 'center', get: d => d.납기일 },
+  { label: '포장일', width: '7%', align: 'center', get: d => d.포장일 },
+  { label: '검사일', width: '7%', align: 'center', get: d => d.검사일 },
+  { label: '검사상태', width: '7%', align: 'center', isStatus: true, get: d => d.검사 },
+  // 맨 오른쪽 비고(특이사항) 칸 추가(요청, 2026-12-09) — 품목 자신의 비고를 그대로.
+  { label: '비고', width: '12%', align: 'left', wrap: true, get: d => d.비고 || '' },
 ];
 // PDF 전용 칼럼(기본출력) — XLS와 달리 PDF는 칸이 좁으면 줄바꿈 때문에 행 높이가
 // 들쭉날쭉해지므로(요청, 2026-10-12), 납기일/포장일/검사일은 PDF에서만 "M.D"로
