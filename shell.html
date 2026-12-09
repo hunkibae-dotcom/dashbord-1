@@ -2506,6 +2506,14 @@
                 setStatus('ok');
                 return;
             }
+            // 진단용(요청, 2026-12-10: "F.WORK 홈에서 미리 불러왔다는데 포장강화 들어가면
+            // 또 불러오는 중이 뜨는 게 말이 안 된다") — 캐시가 비어서 여기로 왔다는 건
+            // index.html의 사전로딩(prefetch)이 이번엔 실패했었다는 뜻이다. 그 실패 사유가
+            // 남아있으면 로딩 문구에 같이 보여줘서, "사전로딩 자체가 안 됐었다"는 걸
+            // 바로 알 수 있게 한다.
+            try {
+                _prefetchFailNote = sessionStorage.getItem('shell_data_v1_prefetch_err') || '';
+            } catch(e) { _prefetchFailNote = ''; }
         }
         setStatus('loading');
         try {
