@@ -10147,8 +10147,12 @@
             const MM_TO_PX = 718 / 190;
             const CONTENT_WIDTH_PX = Math.round(CONTENT_W_MM * MM_TO_PX);
             const columns = _pkgAutoWidenOneLineColumns(opts.columns, rows, fontSize, headerFontSize, CONTENT_WIDTH_PX);
+            const highlightColIdx = columns.findIndex(c => c.highlightCell);
             // idx(줄무늬용)를 빠뜨리면 모든 행이 같은 색으로 나온다 — map 콜백에 그대로 전달.
-            const rowHtml = (item, idx) => _pkgGenericRowHtml(item, columns, fontSize, idx);
+            // 상차준비완료/포장완료 품목 강조(요청, 2026-12-09)도 여기서 같이 계산해 넘긴다.
+            const rowHtml = (item, idx) => _pkgGenericRowHtml(item, columns, fontSize, idx,
+                !!(opts.rowHighlightFn && opts.rowHighlightFn(item)),
+                (highlightColIdx >= 0 && opts.cellHighlightFn && opts.cellHighlightFn(item)) ? highlightColIdx : -1);
 
             const PAGE_BUDGET_PX = Math.round(CONTENT_H_MM * MM_TO_PX) - 67; // 기존 세로 출력과 동일한 여유값(제목줄 분량) 유지
             const HEADER_ROW_PX = 32;
