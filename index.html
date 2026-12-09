@@ -918,8 +918,18 @@ function _fworkPrefetchAll() {
     tasks.push(
         fetch(PKG_GAS_URL, { signal: AbortSignal.timeout(15000) }).then(function(r){ return r.json(); })
             .then(function(json){
-                try { sessionStorage.setItem('shell_data_v1', JSON.stringify({ ts: Date.now(), d: json })); } catch(e){}
-            }).catch(function(){}).finally(function(){ bump('pack'); })
+                try {
+                    sessionStorage.setItem('shell_data_v1', JSON.stringify({ ts: Date.now(), d: json }));
+                    sessionStorage.removeItem('shell_data_v1_prefetch_err');
+                } catch(e){}
+            }).catch(function(e){
+                // 진단용(요청, 2026-12-10: "미리 불러왔다는데 포장강화 들어가면 또 불러오는
+                // 중이 뜨는 게 말이 안 된다") — 사전로딩이 여기서 조용히 실패하면(catch로
+                // 삼켜짐) shell.html이 캐시를 못 찾아서 다시 네트워크로 받아오게 되는데,
+                // 지금까지는 그 실패 자체가 기록에 안 남았다. 실패 사실/사유를 남겨서
+                // 다음에 재현되면 사전로딩이 진짜 실패했는지 바로 확인할 수 있게 한다.
+                try { sessionStorage.setItem('shell_data_v1_prefetch_err', (e && e.message) || String(e)); } catch(e2){}
+            }).finally(function(){ bump('pack'); })
     );
 
     // 품질검사 — 원본 행만 저장해두면 그 페이지가 열릴 때 자기 parseRows()로 직접 푼다
