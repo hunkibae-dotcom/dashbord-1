@@ -2592,6 +2592,16 @@ async function loadData(force = false) {
         setTimeout(function(){ openProductSearch(); }, 400);
       }
     }
+
+    // F.WORK 홈 > 보고서로 바로 들어온 경우(?open=report) — 데이터가 준비된 뒤
+    // 보고서 화면을 자동으로 띄운다(요청, 2026-12-09).
+    if (!_reportOpenHandled) {
+      var _openParam = new URLSearchParams(location.search).get('open');
+      if (_openParam === 'report') {
+        _reportOpenHandled = true;
+        setTimeout(function(){ openReportModal(); }, 400);
+      }
+    }
   } catch (e) {
     console.error(e);
     setConnStatus('error');
