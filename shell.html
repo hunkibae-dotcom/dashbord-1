@@ -2528,9 +2528,17 @@
             setStatus('ok');
         } catch(e) {
             console.error('[loadData] 실패:', e);
+            // 디버깅용(요청, 2026-12-10: "포장강화 앱이 불러오는중만 뜨고 연동이 안되는
+            // 현상"이 재현되는데 원인을 특정 못해서) — 다음에 똑같은 증상이 나오면
+            // 화면에 실제 에러 내용이 바로 보이게, 상태표시줄에 짧게 남긴다.
+            _lastLoadError = (e && e.name ? e.name + ': ' : '') + ((e && e.message) || e);
             setStatus('error');
         }
     }
+    let _lastLoadError = '';
+    // 어느 빌드가 실제로 설치돼 있는지 화면에서 바로 확인하려고 남기는 표시(요청,
+    // 2026-12-10). shell.html을 고칠 때마다 이 값을 갱신한다.
+    const SHELL_BUILD_TAG = '2026-12-10a';
 
     function mapRows(rows, sheetTag) {
         if (!rows || rows.length < 2) return [];
