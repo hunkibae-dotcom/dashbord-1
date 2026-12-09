@@ -11429,7 +11429,8 @@
         }
         function _pkgColFilterToggleOpen(tab, field) {
             const key = tab + '|' + field;
-            if (_pkgColFilterOpenKey === key) { _pkgColFilterOpenKey = null; _pkgColFilterDraft = null; }
+            const opening = _pkgColFilterOpenKey !== key;
+            if (!opening) { _pkgColFilterOpenKey = null; _pkgColFilterDraft = null; }
             else {
                 _pkgColFilterOpenKey = key;
                 _pkgColFilterSearch = '';
@@ -11437,6 +11438,29 @@
                 _pkgColFilterDraft = existing ? new Set(existing) : new Set(_pkgColFilterAllValues(tab, field));
             }
             PKG_MODAL_RENDER[tab]();
+            // 버그 수정(요청, 2026-12-09: "필터가 잘리는 현상") — 예전엔 패널을 버튼
+            // 바로 아래(position:absolute)에 CSS로만 붙였는데, 표가 좁아 스크롤이 생기는
+            // 컨테이너(overflow-x:auto는 overflow-y도 auto로 계산됨) 안에 있으면 패널이
+            // 그 컨테이너 테두리에서 그냥 잘려 보였다(PE폼 발주이력 등). 버튼의 실제 화면
+            // 좌표를 재서 position:fixed로 뷰포트 기준에 붙이면 어떤 컨테이너 안에 있어도
+            // 잘리지 않는다.
+            if (opening) _pkgColFilterPositionPanel(tab, field);
+        }
+        function _pkgColFilterPositionPanel(tab, field) {
+            const btn = document.getElementById('pkgColFilterBtn_' + tab + '_' + field);
+            const panel = document.getElementById('pkgColFilterPanel_' + tab + '_' + field);
+            if (!btn || !panel) return;
+            const r = btn.getBoundingClientRect();
+            const pw = panel.offsetWidth || 200;
+            const ph = panel.offsetHeight || 260;
+            const GAP = 4, MARGIN = 8;
+            let left = r.left;
+            if (left + pw > window.innerWidth - MARGIN) left = Math.max(MARGIN, window.innerWidth - MARGIN - pw);
+            let top = r.bottom + GAP;
+            if (top + ph > window.innerHeight - MARGIN) top = Math.max(MARGIN, r.top - GAP - ph);
+            panel.style.left = left + 'px';
+            panel.style.top = top + 'px';
+            panel.style.visibility = 'visible';
         }
         function _pkgColFilterSortPick(tab, field, dir) {
             PKG_MODAL_SORT_STATE[tab].set(field, dir === 'asc');
