@@ -9880,7 +9880,9 @@
         }
         function _pkgExportKindMeta(kind, baseItems) {
             if (kind === 'manage') {
-                return { title: '수출포장강화', columns: PKG_EXPORT_BASIC_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화', baseItems) };
+                // 상차준비완료 품목은 "상태" 칸만 노란색(요청, 2026-12-09) — 칼럼 쪽
+                // highlightCell:true와 짝을 이뤄 cellHighlightFn이 true인 품목에만 적용된다.
+                return { title: '수출포장강화', columns: PKG_EXPORT_BASIC_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화', baseItems), cellHighlightFn: _pkgIsShipReadyExport };
             }
             if (kind === 'pack') {
                 // 포장항목 출력 — 전엔 실재고(충주공장 재고) 매칭 품목만 자동으로 걸러냈는데,
