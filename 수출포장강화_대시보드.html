@@ -9892,12 +9892,14 @@
                 // 대상의 입고일(첫 번째로 찾은 값)을 제목에 "O월.O일 입고"로 붙인다.
                 const _packArriveDate = baseItems.map(it => it.arriveDate).find(d => d && d !== '-');
                 const _packArriveLabel = _packArriveDate ? _pkgPrintMonthDay(_packArriveDate) : '';
-                return { title: '포장항목 출력', pdfTitle: (_packArriveLabel ? _packArriveLabel + ' 입고 ' : '') + '포장항목 출력', columns: PKG_PRINT_PACK_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화_포장항목출력', baseItems), emptyMsg: '출력할 품목이 없습니다.', pdfOpts: { footer: true, fontSize: 10, headerFontSize: 10.5 } };
+                // 포장완료 품목은 행 전체(건명~입고일)를 노란색으로(요청, 2026-12-09).
+                return { title: '포장항목 출력', pdfTitle: (_packArriveLabel ? _packArriveLabel + ' 입고 ' : '') + '포장항목 출력', columns: PKG_PRINT_PACK_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화_포장항목출력', baseItems), emptyMsg: '출력할 품목이 없습니다.', pdfOpts: { footer: true, fontSize: 10, headerFontSize: 10.5 }, rowHighlightFn: item => item.status === '포장완료' };
             }
             if (kind === 'ship') {
                 // 상차항목 출력 — 마찬가지로 "아직 출고 안 된 품목만" 자동 필터를 없앴다.
-                // rows는 baseItems 그대로, 칼럼 구성(상차 작업용)만 다르다.
-                return { title: '상차항목 출력', columns: PKG_PRINT_SHIP_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화_상차항목출력', baseItems), emptyMsg: '출력할 품목이 없습니다.', pdfOpts: { footer: true, fontSize: 10.5, headerFontSize: 11 }, showPalletTotal: true };
+                // rows는 baseItems 그대로, 칼럼 구성(상차 작업용)만 다르다. 상차준비완료
+                // 품목은 "진행" 칸만 노란색(요청, 2026-12-09).
+                return { title: '상차항목 출력', columns: PKG_PRINT_SHIP_COLS, rows: baseItems, filenameBase: _pkgExportFname('수출포장강화_상차항목출력', baseItems), emptyMsg: '출력할 품목이 없습니다.', pdfOpts: { footer: true, fontSize: 10.5, headerFontSize: 11 }, showPalletTotal: true, cellHighlightFn: _pkgIsShipReadyExport };
             }
             return null;
         }
