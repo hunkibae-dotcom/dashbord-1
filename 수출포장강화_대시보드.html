@@ -9805,10 +9805,13 @@
                     const wb = new ExcelJS.Workbook();
                     const ws = wb.addWorksheet(_pkgSafeSheetName(opts.title, '수출포장강화'));
                     const statusColIdx = columns.findIndex(c => c.isStatus);
+                    const highlightColIdx = columns.findIndex(c => c.highlightCell);
                     _pkgStyleHeaderRow(ws, columns);
                     rows.forEach((item, idx) => {
                         const values = columns.map(c => (c.get ? c.get(item) : ''));
-                        _pkgStyleBodyRow(ws, values, idx, statusColIdx >= 0 ? statusColIdx : null);
+                        const rowHl = !!(opts.rowHighlightFn && opts.rowHighlightFn(item));
+                        const cellHl = highlightColIdx >= 0 && !!(opts.cellHighlightFn && opts.cellHighlightFn(item));
+                        _pkgStyleBodyRow(ws, values, idx, statusColIdx >= 0 ? statusColIdx : null, rowHl, cellHl ? highlightColIdx : null);
                     });
                     if (opts.showPalletTotal) {
                         // 병합/배경색 없이, 마지막 품목 행에서 한 행 띄우고(빈 행) 그 다음
