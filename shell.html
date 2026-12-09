@@ -6135,6 +6135,11 @@
     const _pkgInitReadyPromise = new Promise(res => { _pkgInitReadyResolve = res; });
 
     // ── 상태 표시 ─────────────────────────────────────────
+    // "불러오는 중"이 계속되는 버그(2026-12-09~) 진단용 — 화면만 봐도 ①어느 빌드가
+    // 설치됐는지(SHELL_BUILD_TAG), ②실제로 몇 초째 멈춰있는지, ③실패했다면 진짜
+    // 에러가 뭔지 바로 보이게 한다. 다음에 재현되면 이 세 가지를 캡쳐해서 보내주면
+    // 추측 없이 바로 원인을 좁힐 수 있다.
+    let _loadingStartedAt = 0, _loadingTickTimer = null;
     function setStatus(s) {
         const bar = document.getElementById('statusBar');
         const defectBtn = `<button onclick="alert('준비 중인 기능입니다. 조금만 기다려주세요!')" title="포장 불량·조치 (제작중)" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:#FF9100;"></i></button>`;
@@ -6143,13 +6148,20 @@
         // 회전하는모습도 보여줘") — 로딩 중이 아니면 그대로 정지.
         const syncSpinCls = s === 'loading' ? ' spin' : '';
         const btn = defectBtn + `<button onclick="loadData(true)" style="background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i id="syncIcon" class="fa-solid fa-arrows-rotate${syncSpinCls}"></i></button>`;
+        clearInterval(_loadingTickTimer);
         if (s==='loading') {
-            bar.innerHTML = `<i class="fa-solid fa-circle-notch spin" style="color:#00B0FF;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">불러오는 중...</span>${btn}`;
+            _loadingStartedAt = Date.now();
+            const renderTick = () => {
+                const sec = Math.floor((Date.now() - _loadingStartedAt) / 1000);
+                bar.innerHTML = `<i class="fa-solid fa-circle-notch spin" style="color:#00B0FF;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">불러오는 중... ${sec}s · ${SHELL_BUILD_TAG}</span>${btn}`;
+            };
+            renderTick();
+            _loadingTickTimer = setInterval(renderTick, 1000);
         } else if (s==='ok') {
             const t = new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
             bar.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#00E676;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">업데이트 완료 · ${t}</span>${btn}`;
         } else {
-            bar.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:#FF9100;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">오프라인 모드</span>${btn}`;
+            bar.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:#FF9100;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;" title="${(_lastLoadError||'').replace(/"/g,'&quot;')}">오프라인 모드 · ${(_lastLoadError||'').slice(0,40)}</span>${btn}`;
         }
         // 첫 로딩(성공이든 실패든 결과가 한 번 나온 시점)이 끝나면 전체화면 로딩 표시는 내린다.
         if (s === 'ok' || s === 'error') {
