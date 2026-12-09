@@ -11512,6 +11512,14 @@
             _pkgColFilterOpenKey = null; _pkgColFilterDraft = null;
             if (PKG_MODAL_RENDER[tab]) PKG_MODAL_RENDER[tab]();
         });
+        // 패널이 position:fixed(요청, 2026-12-09)라 버튼을 담은 표/모달을 스크롤해도
+        // 패널은 화면에 그대로 떠 있어 버튼과 어긋나 보인다 — 스크롤이 시작되면 닫는다.
+        document.addEventListener('scroll', function() {
+            if (!_pkgColFilterOpenKey) return;
+            const tab = _pkgColFilterOpenKey.split('|')[0];
+            _pkgColFilterOpenKey = null; _pkgColFilterDraft = null;
+            if (PKG_MODAL_RENDER[tab]) PKG_MODAL_RENDER[tab]();
+        }, true);
         function _pkgColFilterBtnHtml(tab, field, label) {
             const st = PKG_MODAL_SORT_STATE[tab];
             const sortActive = st.key === field;
