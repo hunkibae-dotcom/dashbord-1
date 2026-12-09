@@ -9780,12 +9780,16 @@
             });
             return row;
         }
-        function _pkgStyleBodyRow(ws, values, idx, statusColIdx) {
+        // rowHighlight(행 전체 노란색)/highlightColIdx(그 칸 하나만 노란색) — 상차준비완료·
+        // 포장완료 품목을 데이터 출력에서 눈에 띄게 표시하는 용도(요청, 2026-12-09).
+        function _pkgStyleBodyRow(ws, values, idx, statusColIdx, rowHighlight, highlightColIdx) {
             const row = ws.addRow(values);
             const rowFill = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+            const highlightFill = _pkgArgb(PKG_EXPORT_HIGHLIGHT_BG);
             row.eachCell((cell, colNumber) => {
                 const isStatus = statusColIdx != null && (colNumber - 1) === statusColIdx;
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowFill } };
+                const isHighlightCell = highlightColIdx != null && (colNumber - 1) === highlightColIdx;
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: (rowHighlight || isHighlightCell) ? highlightFill : rowFill } };
                 cell.font = isStatus ? { bold: true, color: { argb: _pkgArgb(PKG_STATUS_COLOR[values[statusColIdx]] || '#1e293b') }, size: 10.5 } : { color: { argb: 'FF1E293B' }, size: 10.5 };
                 cell.alignment = _PKG_XLS_CENTER;
                 cell.border = _PKG_XLS_BORDER_LIGHT;
