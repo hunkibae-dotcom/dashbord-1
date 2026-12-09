@@ -9676,18 +9676,20 @@
         // XLS/PDF 어느 형식으로 내보내든 같은 칼럼 정의를 그대로 재사용한다.
         const PKG_EXPORT_BASIC_COLS = [
             { label: '제품구분', width: '8%', align: 'center', get: item => _pkgPrintCountry(item) },
-            { label: '등록일자(포장일)', width: '10%', align: 'center', get: item => item.regDateDisp || normalizeDate(item.regDate) },
-            { label: '건명', width: '11%', align: 'left', wrap: true, get: item => item.round || '' },
+            { label: '등록일자(포장일)', width: '8%', align: 'center', get: item => item.regDateDisp || normalizeDate(item.regDate) },
+            { label: '건명', width: '10%', align: 'left', wrap: true, get: item => item.round || '' },
             { label: '제품코드', width: '8%', align: 'left', get: item => item.code || '' },
             { label: '색상', width: '5%', align: 'center', get: item => (item.color && item.color !== '-') ? item.color : '' },
             { label: '수량', width: '6%', align: 'right', get: item => item.qty },
             { label: '납기일', width: '9%', align: 'center', get: item => normalizeDate(item.dueDate) },
             { label: '상차일', width: '9%', align: 'center', get: item => normalizeDate(item.date) },
-            { label: 'CBM', width: '8%', align: 'right', get: item => item._cbm != null ? item._cbm.toFixed(4) : '-' },
-            { label: '적재', width: '8%', align: 'center', get: item => item.pallet || '-' },
+            { label: 'CBM', width: '7%', align: 'right', get: item => item._cbm != null ? item._cbm.toFixed(4) : '-' },
+            { label: '적재', width: '7%', align: 'center', get: item => item.pallet || '-' },
             // 상차준비완료 품목은 이 칸(상태)만 노란색으로 표시(요청, 2026-12-09).
-            { label: '상태', width: '9%', align: 'center', isStatus: true, highlightCell: true, get: item => item.status },
-            { label: '유형', width: '9%', align: 'center', get: item => _pkgPeTypeDisplay(item) },
+            { label: '상태', width: '8%', align: 'center', isStatus: true, highlightCell: true, get: item => item.status },
+            { label: '유형', width: '8%', align: 'center', get: item => _pkgPeTypeDisplay(item) },
+            // 맨 오른쪽 비고(특이사항) 칸 추가(요청, 2026-12-09) — 품목 자신의 note(특이사항)를 그대로.
+            { label: '비고', width: '12%', align: 'left', wrap: true, get: item => item.note || '' },
         ];
         // 기본출력(관리용) 전용 — 꾸민 HTML을 ".xls"로 저장한다. 엑셀은 이 방식의 파일을
         // 열 때 HTML의 색상·테두리·굵은 글씨·칸 너비를 그대로 셀 서식으로 읽어들이기
