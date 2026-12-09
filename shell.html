@@ -2513,15 +2513,21 @@
             const url = force
                 ? GAS_URL + (GAS_URL.includes('?') ? '&' : '?') + '_t=' + Date.now()
                 : GAS_URL;
-            const res  = await fetch(url, {
-                signal: AbortSignal.timeout(15000),
-                cache: force ? 'no-store' : 'default'
-            });
+            // 버그 수정(요청, 2026-12-09: "포장강화 앱이 불러오는중만 뜨고 연동이 안되는
+            // 현상") — AbortSignal.timeout()은 일부 구형 WebView에선 지원이 안 되거나
+            // 신뢰할 수 없어서, 그거 하나만 믿으면 fetch가 응답도 에러도 없이 영원히
+            // 멈춰 "불러오는 중..."에 갇힐 수 있다. 직접 만든 타임아웃(Promise.race)을
+            // 추가로 걸어 어떤 경우든 20초 안에는 반드시 성공/실패 중 하나로 끝나게 한다.
+            let signal; try { signal = AbortSignal.timeout(15000); } catch (e) { signal = undefined; }
+            const fetchPromise = fetch(url, { signal, cache: force ? 'no-store' : 'default' });
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout(manual 20s)')), 20000));
+            const res  = await Promise.race([fetchPromise, timeoutPromise]);
             const json = JSON.parse(await res.text());
             _saveDataCache(json);
             _applyJson(json);
             setStatus('ok');
         } catch(e) {
+            console.error('[loadData] 실패:', e);
             setStatus('error');
         }
     }
