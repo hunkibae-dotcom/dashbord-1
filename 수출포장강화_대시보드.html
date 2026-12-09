@@ -9685,7 +9685,8 @@
             { label: '상차일', width: '9%', align: 'center', get: item => normalizeDate(item.date) },
             { label: 'CBM', width: '8%', align: 'right', get: item => item._cbm != null ? item._cbm.toFixed(4) : '-' },
             { label: '적재', width: '8%', align: 'center', get: item => item.pallet || '-' },
-            { label: '상태', width: '9%', align: 'center', isStatus: true, get: item => item.status },
+            // 상차준비완료 품목은 이 칸(상태)만 노란색으로 표시(요청, 2026-12-09).
+            { label: '상태', width: '9%', align: 'center', isStatus: true, highlightCell: true, get: item => item.status },
             { label: '유형', width: '9%', align: 'center', get: item => _pkgPeTypeDisplay(item) },
         ];
         // 기본출력(관리용) 전용 — 꾸민 HTML을 ".xls"로 저장한다. 엑셀은 이 방식의 파일을
