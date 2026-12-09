@@ -11523,7 +11523,7 @@
                 ? 'border:none;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:800;cursor:pointer;background:#0284c7;color:#fff;display:inline-flex;align-items:center;gap:3px;'
                 : 'border:1px solid #e2e8f0;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:700;cursor:pointer;background:#f8fafc;color:#64748b;display:inline-flex;align-items:center;gap:3px;';
             return `<span style="position:relative;display:inline-block;">
-                <button type="button" onclick="event.stopPropagation();_pkgColFilterToggleOpen('${tab}','${field}')" style="${style}"><i class="fa-solid fa-filter" style="font-size:8px;"></i>${label}${arrow}${dot}</button>
+                <button type="button" id="pkgColFilterBtn_${tab}_${field}" onclick="event.stopPropagation();_pkgColFilterToggleOpen('${tab}','${field}')" style="${style}"><i class="fa-solid fa-filter" style="font-size:8px;"></i>${label}${arrow}${dot}</button>
                 ${isOpen ? _pkgColFilterPanelHtml(tab, field) : ''}
             </span>`;
         }
@@ -11544,7 +11544,7 @@
         }
         function _pkgColFilterPanelHtml(tab, field) {
             const allValues = _pkgColFilterAllValues(tab, field);
-            return `<div id="pkgColFilterPanel_${tab}_${field}" onclick="event.stopPropagation();" style="position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);width:200px;z-index:50;overflow:hidden;">
+            return `<div id="pkgColFilterPanel_${tab}_${field}" onclick="event.stopPropagation();" style="position:fixed;visibility:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);width:200px;z-index:9999;overflow:hidden;">
                 <div onclick="_pkgColFilterSortPick('${tab}','${field}','asc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 오름차순</div>
                 <div onclick="_pkgColFilterSortPick('${tab}','${field}','desc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;border-bottom:1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 내림차순</div>
                 <div style="padding:8px 12px;">
