@@ -1014,7 +1014,10 @@ var MENUS = {
         title: '보고서',
         dashboard: '수출검사리스트_대시보드.html',
         openParam: 'report',
-        sheets: MENUS_REPORT_SHEETS,
+        sheets: {
+            cj1: 'https://docs.google.com/spreadsheets/d/1SfWe8mIcmz8ibx5yoHMm5vQ5u3qBwnklKAofFK5bh-U/edit?gid=1420932673#gid=1420932673',
+            cj2: 'https://docs.google.com/spreadsheets/d/1Gy1jIbw7j4t2A2B0N3-cwrqwCQMXd1M-S4oROGk-hg8/edit?gid=1962376452#gid=1962376452'
+        },
         icoBg: 'linear-gradient(135deg,#7C3AED,#C084FC)',
         icoSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
     }
@@ -1055,7 +1058,12 @@ function _navigate(url){
 function goDashboard(){
     var m = MENUS[_curMenu];
     var th = document.documentElement.getAttribute('data-theme') || 'light';
-    _navigate(m.dashboard + '?shell=1&theme=' + th + '&v=' + Date.now());
+    var url = m.dashboard + '?shell=1&theme=' + th + '&v=' + Date.now();
+    /* "보고서"처럼 대시보드 안의 특정 화면으로 바로 들어가야 하는 메뉴는 openParam을
+       추가로 붙여준다(요청, 2026-12-09) — 해당 대시보드는 ?open=<openParam>을 보고
+       데이터 로딩이 끝난 뒤 그 화면을 자동으로 연다. */
+    if (m.openParam) url += '&open=' + encodeURIComponent(m.openParam);
+    _navigate(url);
 }
 
 function goSheets(){
