@@ -9598,10 +9598,48 @@ async function _psApplyBulkEdit() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 적용 중...';
 
   items.forEach(item => {
-    if (status) { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); _postMiSync(item, { action: 'updateStatus', status: status }); }
     if (packDate) { item.포장일 = packDate; _saveMiOverride(_miKey(item), { 포장일: packDate }); _postMiSync(item, { action: 'updatePackDate', date: packDate }); }
     if (dueDate) { item.납기일 = dueDate; _saveMiOverride(_miKey(item), { 납기일: dueDate }); _postMiSync(item, { action: 'updateDueDate', date: dueDate }); }
   });
+
+  // 버그 수정(요청, 2026-12-09: "진행중 검사리스트에서 검사완료된 항목을 찾았는데...") —
+  // "검사완료"는 단순 필드 수정이 아니라 진행중→출고완료 시트로 실제 행이 이동하는
+  // 작업(qcMigrateToCompleted)인데, 여기선 그냥 updateStatus만 쏴서 시트엔 "검사완료"라고
+  // 적히고도 행이 안 옮겨가는 버그가 있었다(품목수정창/출고완료탭 일괄수정은 이미
+  // _miSaveWithMigration·_tblApplyBulkMigrate로 이동 처리를 하고 있었음). 이미 출고완료로
+  // 옮겨간 품목(source==='archive')은 더 옮길 필요 없이 값만 갱신한다.
+  if (status === '검사') {
+    const movable = items.filter(it => it.source !== 'archive');
+    const already = items.filter(it => it.source === 'archive');
+    already.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); _postMiSync(item, { action: 'updateStatus', status: status }); });
+    if (movable.length) {
+      const dateJobs = [];
+      movable.forEach(item => {
+        if (!item.검사일) dateJobs.push(_postMiSync(item, { action: 'updateInspectDate', date: _tblTodayIso() }));
+      });
+      if (dateJobs.length) await Promise.all(dateJobs);
+      const byFactory = {};
+      movable.forEach(item => { (byFactory[item.공장] || (byFactory[item.공장] = [])).push(item); });
+      await Promise.all(Object.keys(byFactory).map(async factoryKey => {
+        const url = _gasUrlForFactory(factoryKey);
+        const factoryItems = byFactory[factoryKey];
+        if (!url) return;
+        try {
+          await fetch(url, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'qcMigrateToCompleted',
+              items: factoryItems.map(it => ({ round: it.건명 || '', code: it.단품코드 || '', color: it.색상 || '', qty: it.수량 || '', destStatus: '검사' }))
+            }),
+            signal: AbortSignal.timeout(60000)
+          });
+        } catch (e) {}
+      }));
+      movable.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); });
+    }
+  } else if (status) {
+    items.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); _postMiSync(item, { action: 'updateStatus', status: status }); });
+  }
 
   resultEl.textContent = `${items.length}개 품목에 반영을 요청했습니다. 시트 반영은 몇 초 정도 걸릴 수 있습니다.`;
   btn.disabled = false;
