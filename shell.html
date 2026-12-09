@@ -6147,7 +6147,7 @@
     // 설치됐는지(SHELL_BUILD_TAG), ②실제로 몇 초째 멈춰있는지, ③실패했다면 진짜
     // 에러가 뭔지 바로 보이게 한다. 다음에 재현되면 이 세 가지를 캡쳐해서 보내주면
     // 추측 없이 바로 원인을 좁힐 수 있다.
-    let _loadingStartedAt = 0, _loadingTickTimer = null;
+    let _loadingStartedAt = 0, _loadingTickTimer = null, _prefetchFailNote = '';
     function setStatus(s) {
         const bar = document.getElementById('statusBar');
         const defectBtn = `<button onclick="alert('준비 중인 기능입니다. 조금만 기다려주세요!')" title="포장 불량·조치 (제작중)" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:#FF9100;"></i></button>`;
@@ -6161,7 +6161,8 @@
             _loadingStartedAt = Date.now();
             const renderTick = () => {
                 const sec = Math.floor((Date.now() - _loadingStartedAt) / 1000);
-                bar.innerHTML = `<i class="fa-solid fa-circle-notch spin" style="color:#00B0FF;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">불러오는 중... ${sec}s · ${SHELL_BUILD_TAG}</span>${btn}`;
+                const prefetchNote = _prefetchFailNote ? ` · 사전로딩실패(${_prefetchFailNote.slice(0,24)})` : '';
+                bar.innerHTML = `<i class="fa-solid fa-circle-notch spin" style="color:#00B0FF;font-size:10px;"></i><span style="color:var(--text-sub);font-size:11px;font-family:monospace;">불러오는 중... ${sec}s · ${SHELL_BUILD_TAG}${prefetchNote}</span>${btn}`;
             };
             renderTick();
             _loadingTickTimer = setInterval(renderTick, 1000);
