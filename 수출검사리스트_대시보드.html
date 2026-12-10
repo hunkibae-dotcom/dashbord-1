@@ -12209,31 +12209,54 @@ async function _miSaveWithMigration() {
   if (fields.includes('납기일')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateDueDate', date: pending.납기일 }));
   if (fields.includes('비고')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateNote', note: pending.비고 || '' }));
   if (fields.includes('블로킹')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateBlocking', blocking: pending.블로킹 || '미등록' }));
-  if (fieldSyncTasks.length) await Promise.all(fieldSyncTasks);
 
   const url = _gasUrlForFactory(item.공장);
   if (!url) {
     _setMiSyncNote('시트 연동 URL이 아직 설정되지 않아 이동할 수 없습니다.', true);
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장'; }
     return;
   }
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'qcMigrateToCompleted',
-        items: [{ round: item.건명 || '', code: item.단품코드 || '', color: item.색상 || '', qty: item.수량 || '', destStatus: destStatus }]
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
-    const json = await res.json().catch(() => null);
-    if (!json || json.status !== 'success') throw new Error((json && json.message) || '알 수 없는 오류');
-    closeMItemDetail();
-    loadData(true);
-  } catch (e) {
-    _setMiSyncNote('이동 실패: ' + (e.message || e), true);
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장'; }
-  }
+
+  // 버그 수정(요청, 2026-12-10: "낙관적으로 처리되는대신, 실제 시트에서 처리가
+  // 완료되면 실제시트에 반영되었다는 표시정도는 해줘야해") — 서버 응답(실제 시트
+  // 이동)을 기다리지 않고 화면부터 먼저 "검사완료" 목록으로 옮겨 보여준다. 실제
+  // 반영은 백그라운드에서 계속 진행되고, 성공하면 전체를 조용히 다시 받아와 정확한
+  // 값으로 맞추면서 "반영 완료" 토스트를 띄운다. 실패하면 되돌리고 에러를 알린다.
+  Object.keys(pending).forEach(f => { item[f] = pending[f]; });
+  item.검사 = destStatus;
+  const prevSource = item.source;
+  item.source = 'archive';
+  const idx = allData.indexOf(item);
+  if (idx >= 0) allData.splice(idx, 1);
+  archiveRows.push(item);
+  _qcTagDuplicateOccurrences([...allData, ...archiveRows]);
+  _rpInvalidateKeyIndex();
+  applyFilters();
+  renderQualityCharts();
+  closeMItemDetail();
+
+  (async () => {
+    try {
+      if (fieldSyncTasks.length) await Promise.all(fieldSyncTasks);
+      const res = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'qcMigrateToCompleted',
+          items: [{ round: item.건명 || '', code: item.단품코드 || '', color: item.색상 || '', qty: item.수량 || '', destStatus: destStatus }]
+        }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const json = await res.json().catch(() => null);
+      if (!json || json.status !== 'success') throw new Error((json && json.message) || '알 수 없는 오류');
+      await loadData(true);
+      _qcShowSyncToast('✓ 실제 시트에 반영되었습니다');
+    } catch (e) {
+      console.error('검사완료 이동 실패:', e);
+      // 실패 시 로컬에서 미리 옮겨뒀던 것도 되돌려야 하므로, 서버의 실제 현재 상태를
+      // 그대로 다시 받아와 덮어쓴다(수동으로 되돌리는 것보다 항상 정확함).
+      await loadData(true);
+      _qcShowSyncToast('이동 실패: 되돌렸습니다 — ' + (e.message || e), true);
+    }
+  })();
 }
 // 이 창의 입력칸(진행상태/검사완료일/규격/재투입 사유)은 예전엔 건드리는 즉시 시트에
 // 반영됐는데, 그러면 하단 "저장" 버튼이 이미 다 끝난 일을 다시 누르는 것 같은 의미
