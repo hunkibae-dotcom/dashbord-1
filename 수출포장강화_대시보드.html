@@ -14166,6 +14166,7 @@
             // "일부 품목이 검색이 안되는데"). idx를 넣으면 실제 행마다 항상 고유해서
             // 어느 행도 누락되지 않는다.
             (state.data || []).forEach((it, idx) => {
+                if (PKG_LABEL_SEARCH_EXCLUDE_STATUSES.has(it.status)) return;
                 const key0 = (it.code || '').toUpperCase().trim() + '|' + (it.round || '').trim() + '|' + (it.color || '').trim();
                 const p = (palletMap[key0] || '').toString().trim();
                 const pallet = (p && p !== '-') ? p : '';
