@@ -12145,9 +12145,24 @@ async function deleteMItemDetail() {
 // 최신 값이 그대로 넘어간다 — 그래서 일반 저장(saveMItemDetail)과 달리 각 반영을
 // 기다렸다가(await) 전부 끝난 뒤에 이동을 호출한다(응답을 안 기다리고 쏘기만 하면
 // 이동이 먼저 끝나버려 옛 값이 넘어갈 수 있다).
+// 가벼운 토스트 알림(요청, 2026-12-10: "실제 시트에서 처리가 완료되면 실제시트에
+// 반영되었다는 표시정도는 해줘야해") — 처음 호출될 때 한 번만 DOM을 만들어 재사용한다.
+function _qcShowSyncToast(msg, isError) {
+  let t = document.getElementById('qcSyncToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'qcSyncToast';
+    t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:300;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:86vw;text-align:center;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.background = isError ? '#DC2626' : '#16A34A';
+  t.style.opacity = '1';
+  t.style.transform = 'translate(-50%,0)';
+  clearTimeout(t._hideTimer);
+  t._hideTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translate(-50%,20px)'; }, 2600);
+}
 async function _miSaveWithMigration() {
-  const btn = document.getElementById('miSaveBtn');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 이동 중...'; }
   const item = _miCurrent;
   const destStatus = _miMigrateTarget;
   const pending = _miPendingSync;
