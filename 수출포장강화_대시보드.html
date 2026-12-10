@@ -15496,35 +15496,50 @@
                 return;
             }
 
-            // 입고/일부입고/출고/피킹 — 수출현황 행이 사라지고 충주공장재고/출고완료에 새로
-            // 생기는 실제 이동이라 로컬 patch로 흉내낼 수 없다. 이 경우만 서버 응답을 기다린
-            // 뒤 전체 재동기화한다(기존과 동일한 필요-지연) — 읽기용으로만 넣어뒀던 불필요한
-            // setTimeout은 없앴다(요청, 2026-12-07: "선딜레이없이 바로 바뀌어야").
-            try {
-                await Promise.all(tasks);
-                const migrationResult = await migrationPromise;
-                if (_pkgIsGasError(migrationResult)) {
-                    throw new Error((migrationResult && migrationResult.message) || '처리 중 오류가 발생했습니다.');
+            // 버그 수정(요청, 2026-12-10: "낙관적으로 처리되는대신, 실제 시트에서 처리가
+            // 완료되면 실제시트에 반영되었다는 표시정도는 해줘야해") — 입고/일부입고/출고/
+            // 피킹은 수출현황 행이 사라지고 충주공장재고/출고완료에 새로 생기는 실제 이동
+            // (파렛트 분할 등 정확한 새 행 구조까지)이라 로컬에서 완전히 흉내내진 않는다
+            // (잘못 흉내내면 실제 재고 로직과 어긋나는 버그를 새로 만들 위험 — 이번 세션의
+            // _coreIpgoProcess 중복판정 버그가 그 예). 대신 화면에 보이는 상태값만 먼저
+            // 바꿔서(비이동 수정과 동일한 패턴) 서버 응답을 기다리지 않고 바로 반영된 것
+            // 처럼 보여주고, 실제 이동은 백그라운드에서 진행한 뒤 끝나면 조용히 전체를
+            // 다시 받아와 정확하게 맞추면서 "반영 완료" 토스트를 띄운다.
+            [state.data, state.filteredData].forEach(arr => { if (!arr) return; arr.forEach(it => { if (_pkgMatch(it)) { it.status = _pkgCurStatus; it.statusLabel = _pkgCurStatus; } }); });
+            fb.textContent = '✓ 저장되었습니다.'; fb.style.color = '#16a34a';
+            closePkgItemDetail();
+            const exactCode2 = (document.getElementById('productCodeFilter')?.value || '').trim();
+            if (exactCode2) renderProductDetailTable(exactCode2); else renderTable();
+            updateKPIs();
+            renderCharts();
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장';
+
+            (async () => {
+                try {
+                    await Promise.all(tasks);
+                    const migrationResult = await migrationPromise;
+                    if (_pkgIsGasError(migrationResult)) {
+                        throw new Error((migrationResult && migrationResult.message) || '처리 중 오류가 발생했습니다.');
+                    }
+                    if (roundChanged) {
+                        const roundRes = await _pkgFetchChecked(gasUrl + '?' + new URLSearchParams({ action:'updateRound', code:_pkgCode, round:_pkgRound, color:_pkgColor, newRound:newRound }), '건명 저장');
+                        if (roundRes && roundRes.result === 'error') throw new Error(roundRes.message || '건명 저장 실패');
+                    }
+                    let okMsg = '✓ 실제 시트에 반영되었습니다.';
+                    if (migrationResult.insertedCount !== undefined) okMsg = '✓ 충주공장 재고에 입고 처리되었습니다.';
+                    else if (migrationResult.movedCount !== undefined) okMsg = '✓ 출고 완료로 이동되었습니다.';
+                    if (migrationResult.notFound && migrationResult.notFound.length) okMsg += ` (매칭 실패: ${migrationResult.notFound.join(', ')})`;
+                    // 품목이 시트를 넘나들며 실제로 이동했으므로(수출현황→재고/출고완료) 화면도
+                    // 구글시트에서 다시 전부 받아와 정확하게 맞춘다.
+                    await syncWithGoogleSheets(false);
+                    _pkgShowSyncToast(okMsg);
+                } catch (e) {
+                    console.error('포장강화 품목 이동 실패:', e);
+                    await syncWithGoogleSheets(false);
+                    _pkgShowSyncToast('이동 실패: 되돌렸습니다 — ' + (e.message || e), true);
                 }
-                if (roundChanged) {
-                    const roundRes = await _pkgFetchChecked(gasUrl + '?' + new URLSearchParams({ action:'updateRound', code:_pkgCode, round:_pkgRound, color:_pkgColor, newRound:newRound }), '건명 저장');
-                    if (roundRes && roundRes.result === 'error') throw new Error(roundRes.message || '건명 저장 실패');
-                }
-                let okMsg = '✓ 저장되었습니다.';
-                if (migrationResult.insertedCount !== undefined) okMsg = `✓ 충주공장 재고에 입고 처리되었습니다.`;
-                else if (migrationResult.movedCount !== undefined) okMsg = `✓ 출고 완료로 이동되었습니다.`;
-                if (migrationResult.notFound && migrationResult.notFound.length) okMsg += ` (매칭 실패: ${migrationResult.notFound.join(', ')})`;
-                fb.textContent = okMsg; fb.style.color = '#16a34a';
-                closePkgItemDetail();
-                // 품목이 시트를 넘나들며 실제로 이동했으므로(수출현황→재고/출고완료) 화면도
-                // 구글시트에서 다시 전부 받아와 정확하게 맞춘다.
-                syncWithGoogleSheets(false);
-            } catch (e) {
-                fb.textContent = '저장 실패: ' + (e.message || '오류'); fb.style.color = '#dc2626';
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-check"></i> 저장';
-            }
+            })();
         }
 
         // 상세스펙 패널의 "데이터 출력" — 예전엔 직접 만든 CSV였는데, 제품검색 출력과
