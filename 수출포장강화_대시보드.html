@@ -2467,6 +2467,29 @@
             });
         }
 
+        // 상차일도 입고일·비고와 같은 이유로 반대 방향 백필이 필요하다 — "충주공장
+        // 재고" 시트엔 상차일 칼럼 자체가 없어서, 실재고/적재 탭의 품목(state.stockRowItems)은
+        // item.date가 항상 빈칸이었다. "상차준비" 토글은 item.date가 있어야만 완료/미완료를
+        // 가리는데(_pkgNoteHasShipReady 판정 전에 상차일 유무부터 봄), 상차일이 늘 비어있으니
+        // 실재고/적재 탭에서는 준비완료·미완료 둘 다 집계가 틀어지는 버그가 있었다(버그 수정,
+        // 2026-12-10: "준비된항목의 수도안맞고 미준비 수도안맞아 내가 설정한 필터기준으로
+        // 계산도 안되는거같고").
+        function backfillShipDatesIntoStock() {
+            if (!state.data || !state.stockRowItems || !state.stockRowItems.length) return;
+            const dateCache = {};
+            state.data.forEach(item => {
+                if (!item.date || item.date === '-') return;
+                const key = (item.code || '').toLowerCase().trim() + '|' + (item.round || '').trim() + '|' + (item.color || '').trim();
+                if (!dateCache[key]) dateCache[key] = item.date;
+            });
+            state.stockRowItems.forEach(item => {
+                if (item.date && item.date !== '-') return; // 이미 값이 있으면 안 건드림
+                const key = (item.code || '').toLowerCase().trim() + '|' + (item.round || '').trim() + '|' + (item.color || '').trim();
+                const cache = dateCache[key];
+                if (cache) item.date = cache;
+            });
+        }
+
         var _scanCodeHandled = false;
         function combineDatasets() {
             let combined = [];
