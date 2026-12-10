@@ -12174,19 +12174,27 @@ async function _miSaveWithMigration() {
     pending.검사일 = _today.getFullYear() + '-' + String(_today.getMonth() + 1).padStart(2, '0') + '-' + String(_today.getDate()).padStart(2, '0');
   }
 
+  // 버그 수정(요청, 2026-12-10: "앱에서나 웹에서 수정할때 안바뀐다") — 검사완료 등으로
+  // "이동"시킬 때 바뀐 필드마다 하나씩 순서대로 기다렸다 보내서(가로/세로/높이/중량 →
+  // 검사일 → 포장일 → 납기일 → 비고 → 블로킹), 여러 칸을 같이 고쳤으면 그 수만큼
+  // GAS 왕복을 그대로 더해서 기다려야 했다. 서로 다른 칸이라 순서가 결과에 영향을
+  // 주지 않으므로, 전부 한꺼번에 보내고 다 끝나길 기다리는 방식으로 바꾼다(실제
+  // 시트 이동 호출은 전부 끝난 뒤에만 보내므로 이동 순서 자체는 그대로 지켜진다).
   const fields = Object.keys(pending);
+  const fieldSyncTasks = [];
   if (fields.some(f => ['가로', '세로', '높이', '중량'].includes(f))) {
-    await _postMiSync(item, {
+    fieldSyncTasks.push(_postMiSync(item, {
       action: 'updateSpec',
       w: pending.가로 ?? item.가로 ?? '', d: pending.세로 ?? item.세로 ?? '',
       h: pending.높이 ?? item.높이 ?? '', g: pending.중량 ?? item.중량 ?? ''
-    });
+    }));
   }
-  if (fields.includes('검사일')) await _postMiSync(item, { action: 'updateInspectDate', date: pending.검사일 });
-  if (fields.includes('포장일')) await _postMiSync(item, { action: 'updatePackDate', date: pending.포장일 });
-  if (fields.includes('납기일')) await _postMiSync(item, { action: 'updateDueDate', date: pending.납기일 });
-  if (fields.includes('비고')) await _postMiSync(item, { action: 'updateNote', note: pending.비고 || '' });
-  if (fields.includes('블로킹')) await _postMiSync(item, { action: 'updateBlocking', blocking: pending.블로킹 || '미등록' });
+  if (fields.includes('검사일')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateInspectDate', date: pending.검사일 }));
+  if (fields.includes('포장일')) fieldSyncTasks.push(_postMiSync(item, { action: 'updatePackDate', date: pending.포장일 }));
+  if (fields.includes('납기일')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateDueDate', date: pending.납기일 }));
+  if (fields.includes('비고')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateNote', note: pending.비고 || '' }));
+  if (fields.includes('블로킹')) fieldSyncTasks.push(_postMiSync(item, { action: 'updateBlocking', blocking: pending.블로킹 || '미등록' }));
+  if (fieldSyncTasks.length) await Promise.all(fieldSyncTasks);
 
   const url = _gasUrlForFactory(item.공장);
   if (!url) {
