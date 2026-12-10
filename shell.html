@@ -6169,12 +6169,13 @@
     let _loadingStartedAt = 0, _loadingTickTimer = null, _prefetchFailNote = '';
     function setStatus(s) {
         const bar = document.getElementById('statusBar');
-        const defectBtn = `<button onclick="alert('준비 중인 기능입니다. 조금만 기다려주세요!')" title="포장 불량·조치 (제작중)" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:#FF9100;"></i></button>`;
         // 새로고침 버튼을 눌렀을 때 불러오는 동안 그 아이콘 자체가 돌아가는 모습을
         // 보여준다(요청, 2026-10-30: "우상단새로고침 버튼 클릭하면 새로고침 그림
         // 회전하는모습도 보여줘") — 로딩 중이 아니면 그대로 정지.
         const syncSpinCls = s === 'loading' ? ' spin' : '';
-        const btn = defectBtn + `<button onclick="loadData(true)" style="background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i id="syncIcon" class="fa-solid fa-arrows-rotate${syncSpinCls}"></i></button>`;
+        // "포장 불량·조치(제작중)" 느낌표 버튼 제거(요청, 2026-12-10: "새로고침 왼쪽에
+        // 의미없는 느낌표의 삼각형 버튼이있는데 없애주고") — 알림만 띄우던 미완성 자리였다.
+        const btn = `<button onclick="loadData(true)" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-sub);font-size:13px;padding:4px;"><i id="syncIcon" class="fa-solid fa-arrows-rotate${syncSpinCls}"></i></button>`;
         clearInterval(_loadingTickTimer);
         if (s==='loading') {
             _loadingStartedAt = Date.now();
