@@ -11873,9 +11873,11 @@
                 return `<div style="border-bottom:1px solid #f1f5f9;${staged ? 'background:#f0f9ff;' : ''}">
                     <div style="display:flex;align-items:center;gap:10px;padding:9px 8px;cursor:pointer;" onclick="_pkgMissingSpecToggle('${_jsAttr(it.code)}')">
                         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
-                            <span style="font-size:13.5px;font-weight:700;color:#1e293b;cursor:pointer;border-bottom:1px dashed #cbd5e1;" onclick="event.stopPropagation();copyCellText('${_jsAttr(it.round)}', event)">${it.round || '-'}</span>
+                            <!-- 건명 대신 단품코드를 강조 표시(요청, 2026-12-10: "미구성 품목 단계에서는
+                                 건명은 필요없어 단품코드가 강조되어야해") — 이 탭 기준이 코드 단위라 건명은
+                                 애초에 의미가 약함. -->
+                            <span style="font-size:14px;font-weight:800;color:#1e293b;font-family:ui-monospace,monospace;cursor:pointer;border-bottom:1px dashed #cbd5e1;" onclick="event.stopPropagation();copyCellText('${_jsAttr(it.code)}', event)">${it.code}</span>
                             <div style="font-size:11.5px;color:#64748b;display:flex;gap:9px;flex-wrap:wrap;align-items:center;">
-                                <span style="font-family:ui-monospace,monospace;cursor:pointer;border-bottom:1px dashed #cbd5e1;" onclick="event.stopPropagation();copyCellText('${_jsAttr(it.code)}', event)">${it.code}</span>
                                 ${it.country ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef3c7;color:#b45309;">${it.country}</span>` : ''}
                                 ${!spec.productType ? '<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef2f2;color:#dc2626;">제품종류 없음</span>' : `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#eff6ff;color:#2563eb;">${spec.productType}</span>`}
                                 ${staged ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#0284c7;color:#fff;"><i class="fa-solid fa-check"></i> 적용 대기: ${_jsAttr(draft.productType || '')}${draft.boxHeight ? ' / 높이 ' + _jsAttr(draft.boxHeight) : ''}</span>` : ''}
