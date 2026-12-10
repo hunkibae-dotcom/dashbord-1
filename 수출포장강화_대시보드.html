@@ -11712,8 +11712,8 @@
                     if (printed !== 'N') return;
                     // 진행상태가 "미입고"(회수중·생산중·물류재고 포함)인 품목은 제외한다 —
                     // 아직 입고도 안 된 품목까지 바코드부터 찍을 필요는 없다는 요청(2026-10-27).
-                    // "일부입고"는 포함한다.
-                    if (it.status === '미입고' || it.status === '회수중' || it.status === '생산중' || it.status === '물류재고') return;
+                    // "일부입고"는 포함한다. "포장완료"는 이미 끝난 품목이라 제외(요청, 2026-12-10).
+                    if (it.status === '미입고' || it.status === '회수중' || it.status === '생산중' || it.status === '물류재고' || it.status === '포장완료') return;
                     const key = _pkgNewKey(it);
                     if (!seen.has(key)) seen.set(key, it);
                 });
