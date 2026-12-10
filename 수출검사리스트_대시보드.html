@@ -1425,6 +1425,26 @@ try {
   </div>
 </div>
 
+<script>
+// 버그 수정(요청, 2026-12-10, 실기기 캡처로 확인: "보고서버튼 클릭하면 그냥 품질검사
+// 메인화면으로 넘어가지는데" — 코드상으로는 데이터 로딩이 끝난 뒤 자동으로 보고서를
+// 열고 있었지만, 로딩에 몇 초(검사완료 누적 이력 수천 건 포함) 걸리는 동안 품질검사
+// 메인화면이 그대로 보여서 "그냥 메인화면으로 넘어간다"처럼 보였다. 데이터를 기다리지
+// 않고 보고서 화면(자체 로딩 스피너 포함)부터 맨 먼저 덮어서 열어, 메인화면이 아예
+// 안 보이게 한다 — 실제 목록 렌더링(renderReportList)은 기존처럼 loadData() 완료 후
+// openReportModal()이 다시 호출될 때 이뤄진다.
+(function(){
+  if (new URLSearchParams(location.search).get('open') !== 'report') return;
+  var modal = document.getElementById('reportModal');
+  if (!modal) return;
+  modal.style.transition = 'none'; // 처음 덮을 땐 슬라이드 애니메이션 없이 즉시
+  modal.style.transform = 'translateX(0)';
+  document.body.classList.add('m-lock');
+  var overlay = document.getElementById('rpLoadingOverlay');
+  if (overlay) overlay.style.display = 'flex';
+})();
+</script>
+
 <!-- ===== 보고서: 납기/포장/검사일 상세보기 (칼럼을 늘리지 않고 작은 버튼으로) ===== -->
 <div id="rpDateDetailModal" onclick="if(event.target===this)closeRpDateDetail()" style="display:none;position:fixed;inset:0;z-index:205;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--panel);border-radius:16px;padding:20px;width:100%;max-width:320px;box-shadow:0 20px 60px rgba(0,0,0,.25);">
