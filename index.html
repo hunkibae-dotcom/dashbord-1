@@ -1086,6 +1086,13 @@ function _navigate(url){
     setTimeout(function(){ window.location.href = url; }, 280);
 }
 
+/* "보고서" 홈 바로가기 전용 — openSub()로 중간 선택 화면을 열지 않고 바로
+   goDashboard()와 같은 방식으로 이동한다(요청, 2026-12-10). */
+function goReportDirect(){
+    _curMenu = 'report';
+    goDashboard();
+}
+
 function goDashboard(){
     var m = MENUS[_curMenu];
     var th = document.documentElement.getAttribute('data-theme') || 'light';
