@@ -14151,6 +14151,11 @@
             }
             return map;
         }
+        // "건명/제품코드로 검색" 목록에서 이미 출고된 품목은 인식표를 다시 찍을 일이
+        // 없으니 뺀다(버그 수정, 2026-12-10: "건명/제품코드로 검색에서 품목이
+        // 출고된항목도 보이는데 출고된항목은 없애주고") — applyFilters()의 "입고현황"
+        // 탭 제외 기준(_shippedStatuses)과 동일한 상태 목록.
+        const PKG_LABEL_SEARCH_EXCLUDE_STATUSES = new Set(['출고', '피킹', '출고완료', '미포장']);
         function _pkgLabelItemSearchSource() {
             const palletMap = _pkgLabelItemPalletMap();
             const out = [];
