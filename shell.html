@@ -6227,14 +6227,18 @@
             if (d && !depts.includes(d)) depts.push(d);
         }
         // 오늘 데이터 없으면 카드 초기화 (이전 날짜 값이 남지 않도록)
+        // 버그 수정(요청, 2026-12-10) — #kpiWorkers가 "금일 작업" 카드 제거로 사라졌는데도
+        // 그대로 남아있던 참조. 위 renderKPIs()와 같은 이유로 null 가드를 추가한다.
         if (total === 0) {
-            document.getElementById('kpiWorkers').textContent = '—';
+            const kpiWorkersEl0 = document.getElementById('kpiWorkers');
+            if (kpiWorkersEl0) kpiWorkersEl0.textContent = '—';
             const nm = document.getElementById('kpiWorkerNames');
             if (nm) nm.textContent = '용역 요청현황 연동';
             localStorage.removeItem('todayWorkers_' + today);
             return;
         }
-        document.getElementById('kpiWorkers').textContent = total;
+        const kpiWorkersEl1 = document.getElementById('kpiWorkers');
+        if (kpiWorkersEl1) kpiWorkersEl1.textContent = total;
         const nm = document.getElementById('kpiWorkerNames');
         if (nm) nm.textContent = depts.length ? depts.join(' · ') : '용역 요청현황 연동';
         localStorage.setItem('todayWorkers_' + today, total);
