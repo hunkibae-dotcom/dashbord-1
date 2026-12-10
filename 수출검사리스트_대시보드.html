@@ -2613,13 +2613,15 @@ async function loadData(force = false) {
       }
     }
 
-    // F.WORK 홈 > 보고서로 바로 들어온 경우(?open=report) — 데이터가 준비된 뒤
-    // 보고서 화면을 자동으로 띄운다(요청, 2026-12-09).
+    // F.WORK 홈 > 보고서로 바로 들어온 경우(?open=report) — 보고서 화면은 이미
+    // 사전 오픈 스크립트가 로딩 스피너와 함께 열어둔 상태(요청, 2026-12-10)이므로,
+    // 데이터가 준비되는 즉시(지연 없이) openReportModal()을 다시 불러 실제 목록을
+    // 그리고 스피너를 내린다.
     if (!_reportOpenHandled) {
       var _openParam = new URLSearchParams(location.search).get('open');
       if (_openParam === 'report') {
         _reportOpenHandled = true;
-        setTimeout(function(){ openReportModal(); }, 400);
+        openReportModal();
       }
     }
   } catch (e) {
@@ -6073,6 +6075,10 @@ document.addEventListener('visibilitychange', () => {
 function openReportModal() {
   const modal = document.getElementById('reportModal');
   modal.style.transform = 'translateX(0)';
+  // ?open=report 사전 오픈 스크립트가 애니메이션 없이 즉시 열기 위해 지워둔
+  // transition을 되돌려놔야, 이후 닫을 때(closeReportModal)는 다시 슬라이드
+  // 애니메이션이 정상 적용된다.
+  modal.style.transition = '';
   document.body.classList.add('m-lock');
   _updateRpDateFieldUI();
   _rpUpdateFilterBtnLabels();
