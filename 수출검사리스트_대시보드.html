@@ -9634,35 +9634,26 @@ async function _psApplyBulkEdit() {
   // 적히고도 행이 안 옮겨가는 버그가 있었다(품목수정창/출고완료탭 일괄수정은 이미
   // _miSaveWithMigration·_tblApplyBulkMigrate로 이동 처리를 하고 있었음). 이미 출고완료로
   // 옮겨간 품목(source==='archive')은 더 옮길 필요 없이 값만 갱신한다.
+  let movable = [];
   if (status === '검사') {
-    const movable = items.filter(it => it.source !== 'archive');
+    movable = items.filter(it => it.source !== 'archive');
     const already = items.filter(it => it.source === 'archive');
     already.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); _postMiSync(item, { action: 'updateStatus', status: status }); });
-    if (movable.length) {
-      const dateJobs = [];
-      movable.forEach(item => {
-        if (!item.검사일) dateJobs.push(_postMiSync(item, { action: 'updateInspectDate', date: _tblTodayIso() }));
-      });
-      if (dateJobs.length) await Promise.all(dateJobs);
-      const byFactory = {};
-      movable.forEach(item => { (byFactory[item.공장] || (byFactory[item.공장] = [])).push(item); });
-      await Promise.all(Object.keys(byFactory).map(async factoryKey => {
-        const url = _gasUrlForFactory(factoryKey);
-        const factoryItems = byFactory[factoryKey];
-        if (!url) return;
-        try {
-          await fetch(url, {
-            method: 'POST',
-            body: JSON.stringify({
-              action: 'qcMigrateToCompleted',
-              items: factoryItems.map(it => ({ round: it.건명 || '', code: it.단품코드 || '', color: it.색상 || '', qty: it.수량 || '', destStatus: '검사' }))
-            }),
-            signal: AbortSignal.timeout(60000)
-          });
-        } catch (e) {}
-      }));
-      movable.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); });
-    }
+
+    // 버그 수정(요청, 2026-12-10: "낙관적으로 처리되는대신, 실제 시트에서 처리가
+    // 완료되면 실제시트에 반영되었다는 표시정도는 해줘야해") — 이동이 필요한 품목은
+    // 서버 응답을 기다리지 않고 화면부터 먼저 "출고완료" 쪽으로 옮긴다(_tblApplyBulkMigrate·
+    // _miSaveWithMigration과 동일한 방식). 실제 반영은 아래에서 백그라운드로 진행.
+    movable.forEach(item => {
+      if (!item.검사일) item.검사일 = _tblTodayIso();
+      item.검사 = status;
+      item.source = 'archive';
+      _saveMiOverride(_miKey(item), { 검사: status });
+      const idx = allData.indexOf(item);
+      if (idx >= 0) allData.splice(idx, 1);
+      archiveRows.push(item);
+    });
+    if (movable.length) { _qcTagDuplicateOccurrences([...allData, ...archiveRows]); _rpInvalidateKeyIndex(); }
   } else if (status) {
     items.forEach(item => { item.검사 = status; _saveMiOverride(_miKey(item), { 검사: status }); _postMiSync(item, { action: 'updateStatus', status: status }); });
   }
@@ -9672,18 +9663,49 @@ async function _psApplyBulkEdit() {
   btn.innerHTML = '적용';
   _psSelected.clear();
 
-  // 이동(migration)이 실제로 일어난 경우엔 로컬 객체의 source(진행중/출고완료 구분)가
-  // 실제 시트 상태와 어긋난 채로 남기 때문에(_tblApplyBulkMigrate·_miSaveWithMigration과
-  // 동일한 이유), 그냥 다시 그리지 않고 데이터를 통째로 새로 불러온다.
-  if (status === '검사' && items.some(it => it.source !== 'archive')) {
-    setTimeout(() => { _psCloseBulkEdit(); loadData(true); }, 900);
-  } else {
-    renderMobileKPIs();
-    renderMobileFactoryPanels();
-    renderMobileList();
-    if (typeof applyFilters === 'function') applyFilters();
-    renderProductSearchResults(lastSearchResults);
-    setTimeout(() => { _psCloseBulkEdit(); }, 900);
+  renderMobileKPIs();
+  renderMobileFactoryPanels();
+  renderMobileList();
+  if (typeof applyFilters === 'function') applyFilters();
+  renderProductSearchResults(lastSearchResults);
+  setTimeout(() => { _psCloseBulkEdit(); }, 900);
+
+  if (movable.length) {
+    (async () => {
+      try {
+        const dateJobs = [];
+        movable.forEach(item => {
+          dateJobs.push(_postMiSync(item, { action: 'updateInspectDate', date: item.검사일 }));
+        });
+        if (dateJobs.length) await Promise.all(dateJobs);
+        const byFactory = {};
+        movable.forEach(item => { (byFactory[item.공장] || (byFactory[item.공장] = [])).push(item); });
+        let failCount = 0;
+        await Promise.all(Object.keys(byFactory).map(async factoryKey => {
+          const url = _gasUrlForFactory(factoryKey);
+          const factoryItems = byFactory[factoryKey];
+          if (!url) { failCount += factoryItems.length; return; }
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'qcMigrateToCompleted',
+                items: factoryItems.map(it => ({ round: it.건명 || '', code: it.단품코드 || '', color: it.색상 || '', qty: it.수량 || '', destStatus: '검사' }))
+              }),
+              signal: AbortSignal.timeout(60000)
+            });
+            const json = await res.json().catch(() => null);
+            if (!json || json.status !== 'success') failCount += factoryItems.length;
+          } catch (e) { failCount += factoryItems.length; }
+        }));
+        await loadData(true);
+        _qcShowSyncToast(failCount ? `✓ 반영됨, 실패 ${failCount}건` : `✓ ${movable.length}건 실제 시트에 반영되었습니다`, !!failCount);
+      } catch (e) {
+        console.error('제품검색 일괄 이동 실패:', e);
+        await loadData(true);
+        _qcShowSyncToast('일괄 이동 실패: 되돌렸습니다 — ' + (e.message || e), true);
+      }
+    })();
   }
 }
 
