@@ -18157,6 +18157,98 @@ async function peSubmitAddMaster() {
     }
 }
 
+// ── 재고 수기 등록(요청, 2026-12-11: "pe폼 에서 데이터출력버튼 오른쪽에 재고등록
+//    버튼 하나생성해서 수기로 재고를 추가등록할 수 있게해줘") — 발주이력(입고완료)을
+//    거치지 않고 재고현황에 바로 한 줄 추가한다. 자재명 선택은 peAddMasterModal과
+//    달리 "기존 품목마스터에서 고르기"라, 발주서 그리드가 쓰는 공용 드롭다운
+//    (peGridSharedDropdown, position:fixed라 모달 안에서도 안 잘림)을 그대로 재사용한다.
+let peAsSelectedRow = null; // 품목마스터에서 고른 행 — 제출 시 이 행의 코드 기준으로 서버가 다시 채운다
+function peOpenAddStockModal() {
+    peAsSelectedRow = null;
+    document.getElementById('peAsName').value = '';
+    document.getElementById('peAsCode').value = '';
+    document.getElementById('peAsColor').value = '';
+    document.getElementById('peAsSpec').value = '';
+    document.getElementById('peAsType').value = '';
+    document.getElementById('peAsSite').value = '';
+    document.getElementById('peAsUnit').textContent = 'EA';
+    document.getElementById('peAsQty').value = '';
+    document.getElementById('peAsNote').value = '';
+    document.getElementById('peAsDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('peAddStockModal').style.display = 'flex';
+}
+function peCloseAddStockModal() {
+    document.getElementById('peAddStockModal').style.display = 'none';
+    peAsCloseDropdown();
+}
+function peAsCloseDropdown() {
+    const dd = document.getElementById('peGridSharedDropdown');
+    if (dd) dd.hidden = true;
+}
+function peAsSearchInput() {
+    const input = document.getElementById('peAsName');
+    const val = input.value.trim();
+    if (!val && peAsSelectedRow) { peAsSelectedRow = null; peAsFillFields(null); }
+    const rect = input.getBoundingClientRect();
+    const dd = document.getElementById('peGridSharedDropdown');
+    dd.style.left = Math.round(rect.left) + 'px';
+    dd.style.top = Math.round(rect.bottom + 5) + 'px';
+    dd.style.width = Math.round(Math.max(rect.width, 280)) + 'px';
+    const q = val.toLowerCase();
+    const base = peMasterRows || [];
+    const filtered = q ? base.filter(r => (r.name + ' ' + r.spec + ' ' + r.code).toLowerCase().includes(q)) : base;
+    dd.innerHTML = filtered.length ? filtered.slice(0, 60).map(r =>
+        `<div class="pe-search-opt" onmousedown="peAsSelectName('${r.code.replace(/'/g, "\\'")}')"><span>${r.name} <span style="color:var(--pe-ink-sub);">${r.spec}</span></span><span style="font-family:'JetBrains Mono',monospace;color:var(--pe-ink-sub);">${r.code} · ${r.site || '-'}</span></div>`
+    ).join('') : `<div class="pe-search-empty">일치하는 품목이 없습니다.<br>품목마스터에 먼저 등록하면 목록에 나옵니다.</div>`;
+    dd.hidden = false;
+}
+function peAsFillFields(r) {
+    document.getElementById('peAsCode').value = r ? r.code : '';
+    document.getElementById('peAsColor').value = r ? (r.color || '') : '';
+    document.getElementById('peAsSpec').value = r ? (r.spec || '') : '';
+    document.getElementById('peAsType').value = r ? (r.type || '') : '';
+    document.getElementById('peAsSite').value = r ? (r.site || '') : '';
+    document.getElementById('peAsUnit').textContent = (r && r.unit) || 'EA';
+}
+function peAsSelectName(code) {
+    const r = peMasterRows.find(x => x.code === code);
+    if (!r) return;
+    peAsSelectedRow = r;
+    document.getElementById('peAsName').value = r.name;
+    peAsFillFields(r);
+    peAsCloseDropdown();
+}
+async function peSubmitAddStock() {
+    if (!peAsSelectedRow) { peShowToast('자재명을 품목마스터에서 선택해주세요'); return; }
+    const qty = document.getElementById('peAsQty').value.trim();
+    if (!qty || parseFloat(qty) <= 0) { peShowToast('수량을 입력해주세요'); return; }
+    const body = {
+        action: 'addStockItem', code: peAsSelectedRow.code, qty: qty,
+        date: document.getElementById('peAsDate').value,
+        note: document.getElementById('peAsNote').value.trim()
+    };
+    const btn = document.getElementById('peAsSubmitBtn');
+    if (btn.disabled) return;
+    const orig = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 등록 중...';
+    try {
+        const res = await fetch(peGasUrl(), { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+        const json = await res.json().catch(() => null);
+        if (json && json.status === 'success') {
+            peShowToast('재고가 등록되었습니다');
+            peCloseAddStockModal();
+            await peLoadAll();
+            peRenderStock();
+        } else {
+            peShowToast('등록 실패: ' + (json && json.message || '알 수 없는 오류'));
+        }
+    } catch (e) {
+        peShowToast('네트워크 오류로 등록 실패');
+    } finally {
+        btn.disabled = false; btn.innerHTML = orig;
+    }
+}
+
 // ── 발주서 (신규 기능) — 구글시트 발주서 폼과 같은 "표 형태": 자재명 칸에서
 //    고르면 코드·색상·유형·규격·단위·사업장이 자동으로 채워진다. 작성 중 내용은
 //    로컬에 자동 저장되어, 탭을 닫거나 PC를 꺼도 다음에 열면 그대로 남아있다.
