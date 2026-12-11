@@ -2617,13 +2617,11 @@ async function loadData(force = false) {
     // 사전 오픈 스크립트가 로딩 스피너와 함께 열어둔 상태(요청, 2026-12-10)이므로,
     // 데이터가 준비되는 즉시(지연 없이) openReportModal()을 다시 불러 실제 목록을
     // 그리고 스피너를 내린다.
-    if (window._dbgLog) { window._dbgLog.push('final-check search=' + location.search); window._dbgRender(); }
     if (!_reportOpenHandled) {
       var _openParam = new URLSearchParams(location.search).get('open');
       if (_openParam === 'report') {
         _reportOpenHandled = true;
         openReportModal();
-        if (window._dbgLog) { window._dbgLog.push('openReportModal() called'); window._dbgRender(); }
       }
     }
   } catch (e) {
