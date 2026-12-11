@@ -12340,7 +12340,10 @@
         }
         function _pkgRsToggleRowSelect(scope, key, ev) {
             const sel = scope.sel();
-            const wantRange = ev && ev.shiftKey && !isMobile() && scope.lastClicked.key && scope.lastClicked.key !== key;
+            // 이 파일엔 isMobile()이라는 전역 함수가 없다(품질검사 대시보드와 혼동하기
+            // 쉬운 부분 — 요청, 2026-12-04 사건 참고, L10559 주석). 이 파일의 데스크탑
+            // 폭 판정 함수(_pkgIsDesktopWidth)를 쓴다.
+            const wantRange = ev && ev.shiftKey && _pkgIsDesktopWidth() && scope.lastClicked.key && scope.lastClicked.key !== key;
             if (wantRange) {
                 const rows = Array.from(document.querySelectorAll(scope.rowSel));
                 const keys = rows.map(r => r.getAttribute('data-rs-key'));
