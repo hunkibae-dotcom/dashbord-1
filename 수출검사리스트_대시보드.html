@@ -13254,8 +13254,9 @@ function qcDrawingRender() {
       // 검사/포장이 진행된 품목인지도 같이 보고 싶다는 요청.
       const inspectCls = QC_DRAWING_INSPECT_CLS[d.검사] || 'bg-slate-100 text-slate-500';
       const inspectBadge = `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${inspectCls}">${d.검사 || '미검사'}</span>`;
-      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50">
-        <input type="checkbox" ${checked} class="mt-1 w-[15px] h-[15px] cursor-pointer shrink-0" onchange="qcDrawingToggleOne('${_jsAttr(key)}', this.checked)">
+      const attrKey = key.replace(/"/g, '&quot;');
+      const jsKey = key.replace(/'/g, "\\'");
+      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50 rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_qcRsMouseDown(_qcDrawingRs, '${jsKey}', event)" style="cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${facCls}">${facLabel}</span>
@@ -13280,10 +13281,6 @@ function qcDrawingRender() {
   _qcDrawingUpdateSelUi();
   const cnt = document.getElementById('qtabCnt-drawing');
   if (cnt) cnt.textContent = allData.filter(d => d.도면미출력 && d.source !== 'archive').length;
-}
-function qcDrawingToggleOne(key, checked) {
-  if (checked) _qcDrawingSelected.add(key); else _qcDrawingSelected.delete(key);
-  _qcDrawingUpdateSelUi();
 }
 function qcDrawingToggleAll(checked) {
   _qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcDrawingItems(), 'qcDrawingSearchInput'), 'drawing'), 'drawing').forEach(d => { const k = _qcNewKey(d); if (checked) _qcDrawingSelected.add(k); else _qcDrawingSelected.delete(k); });
