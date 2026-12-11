@@ -12922,6 +12922,20 @@ document.addEventListener('click', function() {
   _qcColFilterOpenKey = null; _qcColFilterDraft = null;
   if (_QC_MODAL_SORT_STATE[tab]) _QC_MODAL_SORT_STATE[tab].render();
 });
+// 패널이 position:fixed라 버튼을 담은 표를 스크롤하면 패널만 화면에 그대로 떠 있어
+// 버튼과 어긋나 보인다 — 스크롤이 시작되면 닫는다. 단, 패널 "안"의 체크리스트
+// 자체도 overflow-y:auto라 스크롤이 발생하는데, 그 스크롤까지 "바깥 스크롤"로 오인해서
+// 닫아버리면 체크리스트를 휠/스크롤바로 못 움직이는 것처럼 보인다(버그 수정, 요청
+// 2026-12-11: "마우스 휠을 올리거나내려도 반응이없고 스크롤바를 누르면 필터창이
+// 꺼지는 현상") — 스크롤이 패널 자신(또는 그 안)에서 난 것이면 무시한다.
+document.addEventListener('scroll', function(e) {
+  if (!_qcColFilterOpenKey) return;
+  const [tab, field] = _qcColFilterOpenKey.split('|');
+  const panel = document.getElementById('qcColFilterPanel_' + tab + '_' + field);
+  if (panel && (panel === e.target || panel.contains(e.target))) return;
+  _qcColFilterOpenKey = null; _qcColFilterDraft = null;
+  if (_QC_MODAL_SORT_STATE[tab]) _QC_MODAL_SORT_STATE[tab].render();
+}, true);
 function _qcColFilterBtnHtml(tab, field, label) {
   const st = _QC_MODAL_SORT_STATE[tab];
   const sortActive = st.key === field;
