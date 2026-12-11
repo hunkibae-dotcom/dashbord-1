@@ -8077,6 +8077,27 @@
         // 클릭→제품검색 보다가 상세스펙 들어갔다 나오면 리셋된다"). applyFilters()가 정상
         // 경로로 한 번이라도 다시 불리면(검색창 입력 등) 이 특수 보기는 끝난 것으로 본다.
         let _pendingFilterActive = false;
+        // "금일 작업계획" 드릴다운(총수량/포장대기/생산중/회수중/미회수/상차준비)이 지금
+        // 열려있는지 — _pendingFilterActive와 같은 이유로 state.filteredData를 직접
+        // 채워넣는 특수 보기인데, 그 중에서도 실시간 동기화(syncWithGoogleSheets)가 주기적으로
+        // applyFilters()를 다시 부르는 경우까지는 못 막고 있었다(버그 수정, 요청 2026-12-11:
+        // "총 수량 조회해보니까 출고가된 항목도 보이는데" — "총수량"은 소스 필터가 "전체"라
+        // 동기화 때마다 applyFilters()의 일반 로직이 출고·포장완료까지 전부 다시 섞어
+        // 보여주고 있었다). null | 'pending' | 'producting' | 'recovering' | 'unreceived' |
+        // 'total' | 'loadReady'.
+        let _wfActiveSpecialView = null;
+        function _wfSpecialViewPool(key) {
+            const pending = _pendingDetailItems || [], producting = _productingDetailItems || [],
+                  recovering = _recoveringDetailItems || [], unreceived = _unreceivedDetailItems || [];
+            let pool;
+            if (key === 'pending') pool = pending;
+            else if (key === 'producting') pool = producting;
+            else if (key === 'recovering') pool = recovering;
+            else if (key === 'unreceived') pool = unreceived;
+            else if (key === 'loadReady') pool = _loadReadyDetailItems || [];
+            else pool = pending.concat(producting, recovering, unreceived); // 'total'
+            return _wfApplyCardFilter(pool).slice();
+        }
 
         function _yesterdayStr() {
             const d = new Date();
