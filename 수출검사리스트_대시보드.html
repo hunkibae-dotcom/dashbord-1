@@ -13131,8 +13131,9 @@ function qcNotifyRender() {
       const changeFromHtml = changeFromParts.length
         ? `<div class="text-[11px] font-semibold flex gap-2.5 flex-wrap mt-0.5" style="color:#7C3AED;">${changeFromParts.join('')}</div>`
         : '';
-      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50">
-        <input type="checkbox" ${checked} class="mt-1 w-[15px] h-[15px] cursor-pointer shrink-0" onchange="qcNotifyToggleOne('${_jsAttr(key)}', this.checked)">
+      const attrKey = key.replace(/"/g, '&quot;');
+      const jsKey = key.replace(/'/g, "\\'");
+      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50 rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_qcRsMouseDown(_qcNotifyRs, '${jsKey}', event)" style="cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${facCls}">${facLabel}</span>
