@@ -13001,6 +13001,107 @@ function _qcColFilterPanelHtml(tab, field) {
   </div>`;
 }
 
+// ── 범용 "행 클릭+드래그 다중선택"(요청, 2026-12-11: "포장강화의 신규품목 확인단계,
+//    바코드단계랑 품질검사 신규품목의 확인, 등록, 도면출력여부 단계의 품목 선택기준을
+//    제품검색에서 행클릭 시 선택되는거처럼... 체크박스를 없애고... 드래그도 가능하고
+//    똑같이 구현") — 메인 표의 _tblRowMouseDown과 완전히 같은 방식이다. 신규품목확인
+//    모달의 탭 3개(확인/등록/도면출력여부)가 각자 다른 Set을 쓰므로, 그 Set과 행
+//    선택자를 담은 "scope" 객체로 일반화했다.
+let _qcRsDragState = null;
+function _qcRsMouseDown(scope, key, ev) {
+  if (ev.target.closest('input, select, button, a, [onclick]')) return;
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  const rows = Array.from(document.querySelectorAll(scope.rowSel));
+  const keys = rows.map(r => r.getAttribute('data-rs-key'));
+  const anchorIdx = keys.indexOf(key);
+  if (anchorIdx === -1) return;
+  _qcRsDragState = {
+    scope, anchorKey: key, anchorIdx, anchorWasSelected: scope.sel().has(key),
+    dragging: false, shiftKey: ev.shiftKey, minIdx: anchorIdx, maxIdx: anchorIdx,
+    originalSelected: new Set(scope.sel())
+  };
+  document.addEventListener('mousemove', _qcRsMouseMove);
+  document.addEventListener('mouseup', _qcRsMouseUp);
+}
+function _qcRsKeyAtPoint(scope, x, y) {
+  const el = document.elementFromPoint(x, y);
+  const row = el && el.closest ? el.closest(scope.rowSel) : null;
+  return row ? row.getAttribute('data-rs-key') : null;
+}
+function _qcRsApplyRowStyle(row, selected) {
+  if (!row) return;
+  row.classList.toggle('rs-row-selected', selected);
+  row.style.background = selected ? 'rgba(37,99,235,.08)' : '';
+}
+function _qcRsApplyLiveRange(state, curIdx) {
+  const scope = state.scope;
+  const rows = Array.from(document.querySelectorAll(scope.rowSel));
+  const keys = rows.map(r => r.getAttribute('data-rs-key'));
+  state.minIdx = Math.min(state.minIdx, curIdx);
+  state.maxIdx = Math.max(state.maxIdx, curIdx);
+  const lo = Math.min(state.anchorIdx, curIdx), hi = Math.max(state.anchorIdx, curIdx);
+  const sel = scope.sel();
+  for (let i = state.minIdx; i <= state.maxIdx; i++) {
+    const k = keys[i];
+    if (k === undefined) continue;
+    const inRange = i >= lo && i <= hi;
+    const desired = inRange ? !state.anchorWasSelected : state.originalSelected.has(k);
+    if (desired) sel.add(k); else sel.delete(k);
+    _qcRsApplyRowStyle(rows[i], desired);
+  }
+  scope.onChange();
+}
+function _qcRsMouseMove(ev) {
+  if (!_qcRsDragState) return;
+  const scope = _qcRsDragState.scope;
+  const key = _qcRsKeyAtPoint(scope, ev.clientX, ev.clientY);
+  if (!key) return;
+  if (key !== _qcRsDragState.anchorKey) _qcRsDragState.dragging = true;
+  if (!_qcRsDragState.dragging) return;
+  const rows = Array.from(document.querySelectorAll(scope.rowSel));
+  const curIdx = rows.map(r => r.getAttribute('data-rs-key')).indexOf(key);
+  if (curIdx !== -1) _qcRsApplyLiveRange(_qcRsDragState, curIdx);
+}
+function _qcRsMouseUp(ev) {
+  document.removeEventListener('mousemove', _qcRsMouseMove);
+  document.removeEventListener('mouseup', _qcRsMouseUp);
+  const dragState = _qcRsDragState;
+  _qcRsDragState = null;
+  if (!dragState) return;
+  const scope = dragState.scope;
+  if (dragState.dragging) {
+    scope.lastClicked.key = dragState.anchorKey;
+    return;
+  }
+  _qcRsToggleRowSelect(scope, dragState.anchorKey, { shiftKey: dragState.shiftKey });
+}
+function _qcRsToggleRowSelect(scope, key, ev) {
+  const sel = scope.sel();
+  const wantRange = ev && ev.shiftKey && !isMobile() && scope.lastClicked.key && scope.lastClicked.key !== key;
+  if (wantRange) {
+    const rows = Array.from(document.querySelectorAll(scope.rowSel));
+    const keys = rows.map(r => r.getAttribute('data-rs-key'));
+    const fromIdx = keys.indexOf(scope.lastClicked.key);
+    const toIdx = keys.indexOf(key);
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const lo = Math.min(fromIdx, toIdx), hi = Math.max(fromIdx, toIdx);
+      for (let i = lo; i <= hi; i++) { sel.add(keys[i]); _qcRsApplyRowStyle(rows[i], true); }
+      scope.lastClicked.key = key;
+      scope.onChange();
+      return;
+    }
+  }
+  if (sel.has(key)) sel.delete(key); else sel.add(key);
+  scope.lastClicked.key = key;
+  scope.onChange();
+  const row = Array.from(document.querySelectorAll(scope.rowSel)).find(r => r.getAttribute('data-rs-key') === key);
+  _qcRsApplyRowStyle(row, sel.has(key));
+}
+const _qcNotifyRs = { rowSel: '#qcNotifyBody .rs-row[data-rs-key]', sel: () => _qcNotifySelected, lastClicked: { key: null }, onChange: () => _qcNotifyUpdateSelUi() };
+const _qcNewRs = { rowSel: '#qcNewBody .rs-row[data-rs-key]', sel: () => _qcNewSelected, lastClicked: { key: null }, onChange: () => _qcNewUpdateSelUi() };
+const _qcDrawingRs = { rowSel: '#qcDrawingBody .rs-row[data-rs-key]', sel: () => _qcDrawingSelected, lastClicked: { key: null }, onChange: () => _qcDrawingUpdateSelUi() };
+
 function qcNotifyRender() {
   const body = document.getElementById('qcNotifyBody');
   const sortBtnsEl = document.getElementById('qcNotifySortBtns');
