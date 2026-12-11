@@ -8369,6 +8369,7 @@
         }
         function filterByPendingStatus() {
             _pendingFilterActive = true;
+            _wfActiveSpecialView = 'pending';
             // 포장대기 항목은 애초에 충주공장 재고 시트에서만 나오는 데이터라, 표시
             // 기준도 그 시트("실재고")로 맞춘다(요청, 2026-11-05).
             _wfOpenFilteredTable(_wfApplyCardFilter(_pendingDetailItems || []), 'stock');
@@ -8376,18 +8377,22 @@
         // 미회수/회수중/생산중은 전부 "수출 현황"에서 온 값이라 소스 필터도 "입고현황"으로
         // 맞춘다(요청, 2026-11-05).
         function filterByUnreceivedStatus() {
+            _wfActiveSpecialView = 'unreceived';
             _wfOpenFilteredTable(_wfApplyCardFilter(_unreceivedDetailItems || []), 'active');
         }
         function filterByRecoveringStatus() {
+            _wfActiveSpecialView = 'recovering';
             _wfOpenFilteredTable(_wfApplyCardFilter(_recoveringDetailItems || []), 'active');
         }
         function filterByProductingStatus() {
+            _wfActiveSpecialView = 'producting';
             _wfOpenFilteredTable(_wfApplyCardFilter(_productingDetailItems || []), 'active');
         }
         // 상차준비 클릭 → "상차일이 입력돼 있다"는 기존 상태 필터로는 못 거르는 조건이라,
         // 포장대기와 같은 방식(미리 계산해둔 목록을 그대로 테이블에 꽂는다)으로 처리한다.
         function filterByLoadReadyStatus() {
             if (!_loadReadyDetailItems || !_loadReadyDetailItems.length) return;
+            _wfActiveSpecialView = 'loadReady';
             activeStatusFilters = new Set(['전체']);
             document.getElementById('statusFilterLabel')?.classList.add('hidden');
             // 상차준비 항목도 "수출 현황"에서 온 데이터라, 소스 필터를 "입고현황"으로
