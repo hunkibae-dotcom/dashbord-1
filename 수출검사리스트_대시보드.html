@@ -13415,9 +13415,10 @@ function qcNewRenderList() {
       // 코드는 국가명 없이 기존 그대로 건명만 보여준다.
       const countryLabel = _rpCountryLabel(d.건명);
       const roundDisplay = countryLabel ? `(${countryLabel}) ${d.건명}` : d.건명;
-      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50">
+      const attrKey = key.replace(/"/g, '&quot;');
+      const jsKey = key.replace(/'/g, "\\'");
+      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50 rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_qcRsMouseDown(_qcNewRs, '${jsKey}', event)" style="cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
         <span class="mt-1 w-[18px] h-[18px] rounded-full bg-slate-100 text-slate-400 text-[10px] font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
-        <input type="checkbox" ${checked} class="mt-1 w-[15px] h-[15px] cursor-pointer shrink-0" onchange="qcNewToggleOne('${_jsAttr(key)}', this.checked)">
         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${facCls}">${facLabel}</span>
