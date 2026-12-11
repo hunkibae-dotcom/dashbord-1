@@ -3854,7 +3854,10 @@ function renderTable(data) {
   tbody.innerHTML = pageRows.map((d, i) => {
     const isDone = d.검사 === '검사';
     const isArchive = d.source === 'archive';
-    const factoryBadgeCls = d.공장 === 'cj1' ? 'bg-f1-50 text-f1-700' : 'bg-f2-50 text-f2-700';
+    // 충주1/충주2 뱃지 색이 둘 다 파랑 계열(f1/f2)이라 구분이 잘 안 된다는 요청(2026-12-11:
+    // "서로 별로 차이가 없어서 구분하기 조금 힘든데") — 알림 모달(qcNotifyRender 등)에서
+    // 이미 쓰던, 더 확실히 구분되는 하늘색/주황색 조합으로 맞춘다.
+    const factoryBadgeCls = d.공장 === 'cj1' ? 'bg-sky-50 text-sky-600' : 'bg-orange-50 text-orange-600';
     const bomCell = d.BOM ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${d.BOM === 'Y' ? 'pill-bom-y' : 'pill-bom-n'}">${d.BOM}</span>` : `<span class="text-slate-300 text-[12px]">—</span>`;
     // 검사완료 이력(archive) 행은 배경을 살짝 다르게 — 선택된 행은 그보다 우선해서
     // 옅은 파란색 배경으로 표시한다(엑셀 셀 선택처럼, 요청 2026-12-04).
