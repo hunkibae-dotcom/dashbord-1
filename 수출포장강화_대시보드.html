@@ -12263,6 +12263,105 @@
                 alert('재고활용 적용 중 오류: ' + (e.message || '오류'));
             }
         }
+        // ── 범용 "행 클릭+드래그 다중선택"(요청, 2026-12-11: "포장강화의 신규품목
+        //    확인단계, 바코드단계랑 품질검사 신규품목의 확인, 등록, 도면출력여부
+        //    단계의 품목 선택기준을 제품검색에서 행클릭 시 선택되는거처럼... 체크
+        //    박스를 없애고... 드래그도 가능하고 똑같이 구현") — 메인 제품검색 표와
+        //    같은 방식이다. 탭마다 쓰는 Set이 다르므로, 그 Set과 행 선택자를 담은
+        //    "scope" 객체로 일반화했다.
+        let _pkgRsDragState = null;
+        function _pkgRsMouseDown(scope, key, ev) {
+            if (ev.target.closest('input, select, button, a, [onclick]')) return;
+            if (ev.button !== 0) return;
+            ev.preventDefault();
+            const rows = Array.from(document.querySelectorAll(scope.rowSel));
+            const keys = rows.map(r => r.getAttribute('data-rs-key'));
+            const anchorIdx = keys.indexOf(key);
+            if (anchorIdx === -1) return;
+            _pkgRsDragState = {
+                scope, anchorKey: key, anchorIdx, anchorWasSelected: scope.sel().has(key),
+                dragging: false, shiftKey: ev.shiftKey, minIdx: anchorIdx, maxIdx: anchorIdx,
+                originalSelected: new Set(scope.sel())
+            };
+            document.addEventListener('mousemove', _pkgRsMouseMove);
+            document.addEventListener('mouseup', _pkgRsMouseUp);
+        }
+        function _pkgRsKeyAtPoint(scope, x, y) {
+            const el = document.elementFromPoint(x, y);
+            const row = el && el.closest ? el.closest(scope.rowSel) : null;
+            return row ? row.getAttribute('data-rs-key') : null;
+        }
+        function _pkgRsApplyRowStyle(row, selected) {
+            if (!row) return;
+            row.classList.toggle('rs-row-selected', selected);
+            row.style.background = selected ? 'rgba(37,99,235,.08)' : '';
+        }
+        function _pkgRsApplyLiveRange(state, curIdx) {
+            const scope = state.scope;
+            const rows = Array.from(document.querySelectorAll(scope.rowSel));
+            const keys = rows.map(r => r.getAttribute('data-rs-key'));
+            state.minIdx = Math.min(state.minIdx, curIdx);
+            state.maxIdx = Math.max(state.maxIdx, curIdx);
+            const lo = Math.min(state.anchorIdx, curIdx), hi = Math.max(state.anchorIdx, curIdx);
+            const sel = scope.sel();
+            for (let i = state.minIdx; i <= state.maxIdx; i++) {
+                const k = keys[i];
+                if (k === undefined) continue;
+                const inRange = i >= lo && i <= hi;
+                const desired = inRange ? !state.anchorWasSelected : state.originalSelected.has(k);
+                if (desired) sel.add(k); else sel.delete(k);
+                _pkgRsApplyRowStyle(rows[i], desired);
+            }
+            scope.onChange();
+        }
+        function _pkgRsMouseMove(ev) {
+            if (!_pkgRsDragState) return;
+            const scope = _pkgRsDragState.scope;
+            const key = _pkgRsKeyAtPoint(scope, ev.clientX, ev.clientY);
+            if (!key) return;
+            if (key !== _pkgRsDragState.anchorKey) _pkgRsDragState.dragging = true;
+            if (!_pkgRsDragState.dragging) return;
+            const rows = Array.from(document.querySelectorAll(scope.rowSel));
+            const curIdx = rows.map(r => r.getAttribute('data-rs-key')).indexOf(key);
+            if (curIdx !== -1) _pkgRsApplyLiveRange(_pkgRsDragState, curIdx);
+        }
+        function _pkgRsMouseUp(ev) {
+            document.removeEventListener('mousemove', _pkgRsMouseMove);
+            document.removeEventListener('mouseup', _pkgRsMouseUp);
+            const dragState = _pkgRsDragState;
+            _pkgRsDragState = null;
+            if (!dragState) return;
+            const scope = dragState.scope;
+            if (dragState.dragging) {
+                scope.lastClicked.key = dragState.anchorKey;
+                return;
+            }
+            _pkgRsToggleRowSelect(scope, dragState.anchorKey, { shiftKey: dragState.shiftKey });
+        }
+        function _pkgRsToggleRowSelect(scope, key, ev) {
+            const sel = scope.sel();
+            const wantRange = ev && ev.shiftKey && !isMobile() && scope.lastClicked.key && scope.lastClicked.key !== key;
+            if (wantRange) {
+                const rows = Array.from(document.querySelectorAll(scope.rowSel));
+                const keys = rows.map(r => r.getAttribute('data-rs-key'));
+                const fromIdx = keys.indexOf(scope.lastClicked.key);
+                const toIdx = keys.indexOf(key);
+                if (fromIdx !== -1 && toIdx !== -1) {
+                    const lo = Math.min(fromIdx, toIdx), hi = Math.max(fromIdx, toIdx);
+                    for (let i = lo; i <= hi; i++) { sel.add(keys[i]); _pkgRsApplyRowStyle(rows[i], true); }
+                    scope.lastClicked.key = key;
+                    scope.onChange();
+                    return;
+                }
+            }
+            if (sel.has(key)) sel.delete(key); else sel.add(key);
+            scope.lastClicked.key = key;
+            scope.onChange();
+            const row = Array.from(document.querySelectorAll(scope.rowSel)).find(r => r.getAttribute('data-rs-key') === key);
+            _pkgRsApplyRowStyle(row, sel.has(key));
+        }
+        const _pkgNewRs = { rowSel: '#pkgNewBody .rs-row[data-rs-key]', sel: () => _pkgNewSelected, lastClicked: _pkgNewLastClicked, onChange: () => _pkgNewUpdateSelUi() };
+
         function renderPkgNewList() {
             const body = document.getElementById('pkgNewBody');
             const sortBtnsEl = document.getElementById('pkgNewConfirmSortBtns');
