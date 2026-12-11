@@ -19559,6 +19559,37 @@ async function peExportOrderXlsx(ordNo, meta, items) {
     </div>
 </div>
 
+<!-- 재고 수기 등록(요청, 2026-12-11) — 발주이력을 거치지 않고 재고현황에 바로 한 줄
+     추가한다. 자재명을 고르면(품목마스터 검색, peAddMasterModal과 같은 공용 드롭다운
+     peGridSharedDropdown 재사용) 코드·색상·규격상세·단위·유형·사업장이 자동으로
+     채워지고, 날짜·수량·비고만 직접 입력한다. -->
+<div id="peAddStockModal" class="pe-scope" onclick="if(event.target===this)peCloseAddStockModal()" style="display:none;position:fixed;inset:0;z-index:220;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+    <div style="background:#fff;border:1px solid var(--pe-border);border-radius:18px;padding:22px 24px;width:460px;max-width:94vw;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.18);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div style="font-size:15px;font-weight:800;color:var(--pe-ink);">재고 수기 등록</div>
+            <button onclick="peCloseAddStockModal()" style="border:none;background:transparent;color:var(--pe-label);cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="pe-field" style="position:relative;margin-bottom:12px;">
+            <label>자재명 *</label>
+            <input type="text" id="peAsName" autocomplete="off" placeholder="품목마스터에서 검색해 선택"
+                oninput="peAsSearchInput()" onfocus="peAsSearchInput()" onblur="setTimeout(()=>peAsCloseDropdown(),150)">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="pe-field"><label>코드</label><input type="text" id="peAsCode" disabled></div>
+            <div class="pe-field"><label>색상</label><input type="text" id="peAsColor" disabled></div>
+            <div class="pe-field" style="grid-column:span 2;"><label>규격상세</label><input type="text" id="peAsSpec" disabled></div>
+            <div class="pe-field"><label>유형</label><input type="text" id="peAsType" disabled></div>
+            <div class="pe-field"><label>사업장</label><input type="text" id="peAsSite" disabled></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="pe-field"><label>등록일자(발주일자)</label><input type="date" id="peAsDate"></div>
+            <div class="pe-field"><label>수량 * (<span id="peAsUnit">EA</span>)</label><input type="number" id="peAsQty" placeholder="예: 100"></div>
+            <div class="pe-field" style="grid-column:span 2;"><label>비고</label><input type="text" id="peAsNote" placeholder="비워두면 '수기등록'으로 기록됩니다"></div>
+        </div>
+        <button onclick="peSubmitAddStock()" id="peAsSubmitBtn" class="pe-submit-btn" style="margin-top:18px;"><i class="fa-solid fa-check"></i> 등록</button>
+    </div>
+</div>
+
 <div id="peToast"><i class="fa-solid fa-circle-check"></i> <span id="peToastTxt"></span></div>
 
 <!-- 포장불량조치 등록 시 품목 먼저 검색/선택 -->
