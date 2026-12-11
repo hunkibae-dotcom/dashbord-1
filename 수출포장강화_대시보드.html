@@ -18222,7 +18222,10 @@ function peAsSelectName(code) {
     peAsSelectedRow = r;
     document.getElementById('peAsName').value = r.name;
     peAsFillFields(r);
-    peAsCloseDropdown();
+    // 드롭다운을 여기서 바로 숨기면(mousedown 핸들러 안) 뒤이어 발생하는 click 이벤트가
+    // 가려진 옵션 대신 그 뒤의 모달 배경에서 다시 히트테스트되어 "배경 클릭 시 닫기"가
+    // 잘못 걸려 모달 전체가 닫혀버린다 — 다음 틱으로 미뤄서 click이 끝난 뒤에 숨긴다.
+    setTimeout(peAsCloseDropdown, 0);
 }
 async function peSubmitAddStock() {
     if (!peAsSelectedRow) { peShowToast('자재명을 품목마스터에서 선택해주세요'); return; }
