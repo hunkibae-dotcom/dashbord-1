@@ -11813,15 +11813,12 @@
             if (!list.length) { alert('다운로드할 품목이 없습니다.'); return; }
             _pkgRenderGenericXls({ title: '바코드 출력 대상', columns: PKG_BARCODE_EXPORT_COLS, rows: list, filename: _pkgExportFname('바코드출력대상', list) + '.xls' });
         }
-        function pkgBarcodeToggleSelectMode() {
-            _pkgBarcodeSelectMode = !_pkgBarcodeSelectMode;
-            if (!_pkgBarcodeSelectMode) _pkgBarcodeSelected = new Set();
-            renderPkgBarcodeList();
+        function _pkgBarcodeUpdateSelUi() {
+            const confirmBtn = document.getElementById('pkgBarcodeConfirmBtn');
+            if (confirmBtn) confirmBtn.innerHTML = '<i class="fa-solid fa-check"></i> ' +
+                (_pkgBarcodeSelected.size ? `확인(${_pkgBarcodeSelected.size})` : '확인');
         }
-        function _pkgBarcodeToggleOne(key, checked) {
-            if (checked) _pkgBarcodeSelected.add(key); else _pkgBarcodeSelected.delete(key);
-            renderPkgBarcodeList();
-        }
+        const _pkgBarcodeRs = { rowSel: '#pkgBarcodeBody .rs-row[data-rs-key]', sel: () => _pkgBarcodeSelected, lastClicked: _pkgBarcodeLastClicked, onChange: () => _pkgBarcodeUpdateSelUi() };
         function renderPkgBarcodeList() {
             const body = document.getElementById('pkgBarcodeBody');
             const sortBtnsEl = document.getElementById('pkgBarcodeSortBtns');
@@ -11829,15 +11826,7 @@
             const dateRowEl = document.getElementById('pkgBarcodeDateFilterRow');
             if (dateRowEl) dateRowEl.innerHTML = _pkgModalDateFilterRowHtml('barcode');
             document.getElementById('pkgNewTabCnt-barcode').textContent = _pkgBarcodeList().length;
-            const selBtn = document.getElementById('pkgBarcodeSelectBtn');
-            if (selBtn) {
-                selBtn.textContent = _pkgBarcodeSelectMode ? '선택취소' : '선택';
-                selBtn.style.background = _pkgBarcodeSelectMode ? '#6D5CE8' : '#f8fafc';
-                selBtn.style.color = _pkgBarcodeSelectMode ? '#fff' : '#475569';
-            }
-            const confirmBtn = document.getElementById('pkgBarcodeConfirmBtn');
-            if (confirmBtn) confirmBtn.innerHTML = '<i class="fa-solid fa-check"></i> ' +
-                ((_pkgBarcodeSelectMode && _pkgBarcodeSelected.size) ? `확인(${_pkgBarcodeSelected.size})` : '확인');
+            _pkgBarcodeUpdateSelUi();
             const list = _pkgBarcodeDisplayList();
             if (!list.length) {
                 body.innerHTML = '<div style="padding:34px 10px;text-align:center;font-size:13px;color:#94a3b8;">바코드 출력 대상이 없습니다.</div>';
@@ -11845,9 +11834,10 @@
             }
             body.innerHTML = list.map(it => {
                 const key = _pkgNewKey(it);
-                const checked = _pkgBarcodeSelected.has(key) ? 'checked' : '';
-                return `<div style="display:flex;align-items:center;gap:10px;padding:9px 8px;border-bottom:1px solid #f1f5f9;">
-                    ${_pkgBarcodeSelectMode ? `<input type="checkbox" ${checked} onchange="_pkgBarcodeToggleOne('${key}',this.checked)" style="width:15px;height:15px;cursor:pointer;flex-shrink:0;">` : ''}
+                const selected = _pkgBarcodeSelected.has(key);
+                const attrKey = key.replace(/"/g, '&quot;');
+                const jsKey = key.replace(/'/g, "\\'");
+                return `<div class="rs-row${selected ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_pkgRsMouseDown(_pkgBarcodeRs, '${jsKey}', event)" style="display:flex;align-items:center;gap:10px;padding:9px 8px;border-bottom:1px solid #f1f5f9;cursor:pointer;${selected ? 'background:rgba(37,99,235,.08);' : ''}">
                     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
                         <span style="font-size:13.5px;font-weight:700;color:#64748b;cursor:pointer;border-bottom:1px dashed #cbd5e1;" onclick="copyCellText('${_jsAttr(it.round)}', event)">${it.round || '-'}</span>
                         <div style="font-size:11.5px;color:#64748b;display:flex;gap:9px;flex-wrap:wrap;align-items:center;">
@@ -11864,7 +11854,7 @@
         }
         async function pkgBarcodeConfirm() {
             const all = _pkgBarcodeDisplayList(); // 지금 검색/정렬 걸려서 "보이는" 목록 기준
-            const useSelection = _pkgBarcodeSelectMode && _pkgBarcodeSelected.size > 0;
+            const useSelection = _pkgBarcodeSelected.size > 0;
             const targets = useSelection ? all.filter(it => _pkgBarcodeSelected.has(_pkgNewKey(it))) : all;
             if (!targets.length) return;
             const btn = document.getElementById('pkgBarcodeConfirmBtn');
