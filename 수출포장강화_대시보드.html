@@ -8086,22 +8086,17 @@
         // 보여주고 있었다). null | 'pending' | 'producting' | 'recovering' | 'unreceived' |
         // 'total' | 'loadReady'.
         let _wfActiveSpecialView = null;
-        function _wfSpecialViewPool(key) {
-            const pending = _pendingDetailItems || [], producting = _productingDetailItems || [],
-                  recovering = _recoveringDetailItems || [], unreceived = _unreceivedDetailItems || [];
-            let pool;
-            if (key === 'pending') pool = pending;
-            else if (key === 'producting') pool = producting;
-            else if (key === 'recovering') pool = recovering;
-            else if (key === 'unreceived') pool = unreceived;
-            else if (key === 'loadReady') pool = _loadReadyDetailItems || [];
-            else { // 'total' — filterByWorkforceTotal()과 같은 기준(지금 켜진 칩 반영)
-                if (_wfFilter === 'pending') pool = pending;
-                else if (_wfFilter === 'producting') pool = producting;
-                else if (_wfFilter === 'recovering') pool = recovering;
-                else pool = pending.concat(producting, recovering, unreceived);
-            }
-            return _wfApplyCardFilter(pool).slice();
+        // 동기화가 주기적으로 돌 때, applyFilters()를 부르는 대신(그러면 특수 보기가
+        // 끝난 것으로 간주되어 일반 필터 결과로 덮어써진다) 같은 버튼을 다시 누른 것처럼
+        // 재실행해서 최신 데이터로만 새로고침한다.
+        function _wfReplaySpecialView() {
+            const key = _wfActiveSpecialView;
+            if (key === 'pending') filterByPendingStatus();
+            else if (key === 'producting') filterByProductingStatus();
+            else if (key === 'recovering') filterByRecoveringStatus();
+            else if (key === 'unreceived') filterByUnreceivedStatus();
+            else if (key === 'loadReady') filterByLoadReadyStatus();
+            else if (key === 'total') filterByWorkforceTotal();
         }
 
         function _yesterdayStr() {
