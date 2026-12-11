@@ -12841,7 +12841,8 @@ function _qcColFilterAllValues(tab, field) {
 }
 function _qcColFilterToggleOpen(tab, field) {
   const key = tab + '|' + field;
-  if (_qcColFilterOpenKey === key) { _qcColFilterOpenKey = null; _qcColFilterDraft = null; }
+  const opening = _qcColFilterOpenKey !== key;
+  if (!opening) { _qcColFilterOpenKey = null; _qcColFilterDraft = null; }
   else {
     _qcColFilterOpenKey = key;
     _qcColFilterSearch = '';
@@ -12849,6 +12850,25 @@ function _qcColFilterToggleOpen(tab, field) {
     _qcColFilterDraft = existing ? new Set(existing) : new Set(_qcColFilterAllValues(tab, field));
   }
   _QC_MODAL_SORT_STATE[tab].render();
+  if (opening) _qcColFilterPositionPanel(tab, field);
+}
+// position:fixed라 버튼의 실제 화면 좌표를 재서 뷰포트 기준으로 붙인다(포장강화와 동일한
+// 방식, 요청 2026-12-11).
+function _qcColFilterPositionPanel(tab, field) {
+  const btn = document.getElementById('qcColFilterBtn_' + tab + '_' + field);
+  const panel = document.getElementById('qcColFilterPanel_' + tab + '_' + field);
+  if (!btn || !panel) return;
+  const r = btn.getBoundingClientRect();
+  const pw = panel.offsetWidth || 200;
+  const ph = panel.offsetHeight || 260;
+  const GAP = 4, MARGIN = 8;
+  let left = r.left;
+  if (left + pw > window.innerWidth - MARGIN) left = Math.max(MARGIN, window.innerWidth - MARGIN - pw);
+  let top = r.bottom + GAP;
+  if (top + ph > window.innerHeight - MARGIN) top = Math.max(MARGIN, r.top - GAP - ph);
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+  panel.style.visibility = 'visible';
 }
 function _qcColFilterSortPick(tab, field, dir) {
   const st = _QC_MODAL_SORT_STATE[tab];
