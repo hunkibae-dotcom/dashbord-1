@@ -12940,7 +12940,13 @@ function _qcColFilterListHtml(tab, field) {
 }
 function _qcColFilterPanelHtml(tab, field) {
   const allValues = _qcColFilterAllValues(tab, field);
-  return `<div id="qcColFilterPanel_${tab}_${field}" onclick="event.stopPropagation();" style="position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);width:200px;z-index:50;overflow:hidden;">
+  // 버그 수정(요청, 2026-12-11: "칼럼클릭 필터창에서 마우스 휠을 올리거나내려도
+  // 반응이없고 스크롤바를 누르면 필터창이 꺼지는 현상") — 예전엔 패널을 버튼 바로
+  // 아래(position:absolute)에 CSS로만 붙였는데, 표가 가로/세로로 스크롤되는 컨테이너
+  // (qcTableScrollWrap, overflow:auto) 안에 있으면 패널이 그 컨테이너 경계에서 잘리거나
+  // 끼여서 휠/스크롤바 조작이 패널이 아니라 그 바깥 컨테이너로 먹혔다. 포장강화 쪽에서
+  // 2026-12-09에 이미 적용한 것과 같은 방식(position:fixed로 뷰포트 기준에 띄움)으로 맞춘다.
+  return `<div id="qcColFilterPanel_${tab}_${field}" onclick="event.stopPropagation();" style="position:fixed;visibility:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);width:200px;z-index:9999;overflow:hidden;">
     <div onclick="_qcColFilterSortPick('${tab}','${field}','asc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 오름차순</div>
     <div onclick="_qcColFilterSortPick('${tab}','${field}','desc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;border-bottom:1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 내림차순</div>
     <div style="padding:8px 12px;">
