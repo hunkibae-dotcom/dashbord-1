@@ -8095,7 +8095,12 @@
             else if (key === 'recovering') pool = recovering;
             else if (key === 'unreceived') pool = unreceived;
             else if (key === 'loadReady') pool = _loadReadyDetailItems || [];
-            else pool = pending.concat(producting, recovering, unreceived); // 'total'
+            else { // 'total' — filterByWorkforceTotal()과 같은 기준(지금 켜진 칩 반영)
+                if (_wfFilter === 'pending') pool = pending;
+                else if (_wfFilter === 'producting') pool = producting;
+                else if (_wfFilter === 'recovering') pool = recovering;
+                else pool = pending.concat(producting, recovering, unreceived);
+            }
             return _wfApplyCardFilter(pool).slice();
         }
 
