@@ -12391,10 +12391,11 @@
                     const sdInputId = 'pkgNewSd_' + idx;
                     const reuseGroup = _pkgNewReuseByCodeColor[_pkgNewReuseKeyFor(it.code, it.color)];
                     const reuseCand = reuseGroup && reuseGroup.candidates.find(c => c.orderName === it.round && Math.abs((parseFloat(c.qty) || 0) - (parseFloat(it.qty) || 0)) < 0.001);
-                    return `<div style="display:flex;flex-direction:column;padding:9px 8px;border-radius:10px;">
+                    const attrKey = key.replace(/"/g, '&quot;');
+                    const jsKey = key.replace(/'/g, "\\'");
+                    return `<div class="rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_pkgRsMouseDown(_pkgNewRs, '${jsKey}', event)" style="display:flex;flex-direction:column;padding:9px 8px;border-radius:10px;cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
                         <div style="display:flex;align-items:flex-start;gap:10px;">
                             <span style="margin-top:2px;width:18px;height:18px;border-radius:50%;background:#f1f5f9;color:#94a3b8;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${idx + 1}</span>
-                            <input type="checkbox" ${checked} style="margin-top:3px;width:15px;height:15px;cursor:pointer;flex-shrink:0;" onchange="_pkgNewToggleOne('${key}',this.checked)">
                             <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
                                 <span style="font-size:13.5px;font-weight:700;color:#1e293b;cursor:pointer;border-bottom:1px dashed #cbd5e1;" onclick="copyCellText('${_jsAttr(it.round)}', event)">${it.round || '-'}</span>
                                 <div style="font-size:11.5px;color:#64748b;display:flex;gap:9px;flex-wrap:wrap;align-items:center;">
