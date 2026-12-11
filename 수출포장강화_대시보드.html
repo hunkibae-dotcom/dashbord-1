@@ -18158,23 +18158,22 @@ async function peSubmitAddMaster() {
 }
 
 // ── 재고 수기 등록(요청, 2026-12-11: "pe폼 에서 데이터출력버튼 오른쪽에 재고등록
-//    버튼 하나생성해서 수기로 재고를 추가등록할 수 있게해줘") — 발주이력(입고완료)을
-//    거치지 않고 재고현황에 바로 한 줄 추가한다. 자재명 선택은 peAddMasterModal과
-//    달리 "기존 품목마스터에서 고르기"라, 발주서 그리드가 쓰는 공용 드롭다운
-//    (peGridSharedDropdown, position:fixed라 모달 안에서도 안 잘림)을 그대로 재사용한다.
+//    버튼 하나생성해서 수기로 재고를 추가등록할 수 있게해줘", 이후 "창이 너무 작고
+//    복잡하고... 자재명에 숫자를 입력하면... 드롭다운식으로... 날짜선택은 없애도되고
+//    비고란에는... 신규 재고등록이라고 표기" 요청으로 재정리) — 발주이력(입고완료)을
+//    거치지 않고 재고현황에 바로 한 줄 추가한다. 날짜는 입력받지 않고(서버가 등록
+//    시각으로 채움), 선택한 품목의 코드/색상/규격상세/유형/사업장은 요약 박스에만
+//    보여준다. 자재명 검색 드롭다운은 발주서 그리드의 공용 드롭다운(peGridSharedDropdown)
+//    대신 이 모달 전용 #peAsDropdown을 쓴다 — 공용 드롭다운은 "발주서" 탭 안쪽에 있어
+//    class="hidden"인 다른 탭(재고현황)에서 열면 조상이 display:none이라 아예 안 보이는
+//    문제가 있었다.
 let peAsSelectedRow = null; // 품목마스터에서 고른 행 — 제출 시 이 행의 코드 기준으로 서버가 다시 채운다
 function peOpenAddStockModal() {
     peAsSelectedRow = null;
     document.getElementById('peAsName').value = '';
-    document.getElementById('peAsCode').value = '';
-    document.getElementById('peAsColor').value = '';
-    document.getElementById('peAsSpec').value = '';
-    document.getElementById('peAsType').value = '';
-    document.getElementById('peAsSite').value = '';
-    document.getElementById('peAsUnit').textContent = 'EA';
+    peAsFillFields(null);
     document.getElementById('peAsQty').value = '';
-    document.getElementById('peAsNote').value = '';
-    document.getElementById('peAsDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('peAsNote').value = '신규 재고등록';
     document.getElementById('peAddStockModal').style.display = 'flex';
 }
 function peCloseAddStockModal() {
@@ -18182,7 +18181,7 @@ function peCloseAddStockModal() {
     peAsCloseDropdown();
 }
 function peAsCloseDropdown() {
-    const dd = document.getElementById('peGridSharedDropdown');
+    const dd = document.getElementById('peAsDropdown');
     if (dd) dd.hidden = true;
 }
 function peAsSearchInput() {
@@ -18190,7 +18189,7 @@ function peAsSearchInput() {
     const val = input.value.trim();
     if (!val && peAsSelectedRow) { peAsSelectedRow = null; peAsFillFields(null); }
     const rect = input.getBoundingClientRect();
-    const dd = document.getElementById('peGridSharedDropdown');
+    const dd = document.getElementById('peAsDropdown');
     dd.style.left = Math.round(rect.left) + 'px';
     dd.style.top = Math.round(rect.bottom + 5) + 'px';
     dd.style.width = Math.round(Math.max(rect.width, 280)) + 'px';
@@ -18203,12 +18202,19 @@ function peAsSearchInput() {
     dd.hidden = false;
 }
 function peAsFillFields(r) {
-    document.getElementById('peAsCode').value = r ? r.code : '';
-    document.getElementById('peAsColor').value = r ? (r.color || '') : '';
-    document.getElementById('peAsSpec').value = r ? (r.spec || '') : '';
-    document.getElementById('peAsType').value = r ? (r.type || '') : '';
-    document.getElementById('peAsSite').value = r ? (r.site || '') : '';
-    document.getElementById('peAsUnit').textContent = (r && r.unit) || 'EA';
+    const summary = document.getElementById('peAsSummary');
+    if (!r) {
+        summary.hidden = true;
+        document.getElementById('peAsUnit').textContent = 'EA';
+        return;
+    }
+    document.getElementById('peAsCode').textContent = r.code;
+    document.getElementById('peAsColor').textContent = r.color || '-';
+    document.getElementById('peAsSpec').textContent = r.spec || '-';
+    document.getElementById('peAsType').textContent = r.type || '-';
+    document.getElementById('peAsSite').textContent = r.site || '-';
+    document.getElementById('peAsUnit').textContent = r.unit || 'EA';
+    summary.hidden = false;
 }
 function peAsSelectName(code) {
     const r = peMasterRows.find(x => x.code === code);
@@ -18224,7 +18230,6 @@ async function peSubmitAddStock() {
     if (!qty || parseFloat(qty) <= 0) { peShowToast('수량을 입력해주세요'); return; }
     const body = {
         action: 'addStockItem', code: peAsSelectedRow.code, qty: qty,
-        date: document.getElementById('peAsDate').value,
         note: document.getElementById('peAsNote').value.trim()
     };
     const btn = document.getElementById('peAsSubmitBtn');
