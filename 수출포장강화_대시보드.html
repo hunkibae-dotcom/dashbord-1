@@ -12271,7 +12271,14 @@
         //    "scope" 객체로 일반화했다.
         let _pkgRsDragState = null;
         function _pkgRsMouseDown(scope, key, ev) {
-            if (ev.target.closest('input, select, button, a, [onclick]')) return;
+            // 버그 수정(요청, 2026-12-14: "클릭하면 선택되는게 안되는거같아") — closest()가
+            // 행 안쪽뿐 아니라 바깥 조상까지 계속 올라가면서 찾는다. 이 모달의 배경(div)엔
+            // "바깥을 누르면 닫기"용 onclick이 걸려있어서, [onclick] 셀렉터가 행 어디를
+            // 눌러도 그 배경의 onclick에 걸려 매번 그냥 return 되고 있었다 — 그래서 전혀
+            // 선택이 안 됐다. 행(row) 안쪽에서 찾은 경우에만 걸러내도록 범위를 제한한다.
+            const row = ev.currentTarget;
+            const interactive = ev.target.closest('input, select, button, a, [onclick]');
+            if (interactive && interactive !== row && row.contains(interactive)) return;
             if (ev.button !== 0) return;
             ev.preventDefault();
             const rows = Array.from(document.querySelectorAll(scope.rowSel));
