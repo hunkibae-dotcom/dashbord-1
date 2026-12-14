@@ -13838,6 +13838,7 @@
                         <div style="font-size:11px;color:#64748b;">${e.color || '-'} · ${(parseInt(e.qty) || 0).toLocaleString()} BOX</div>
                         <div>${typesHtml}</div>
                         <div style="font-size:12px;color:#1e293b;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${(e.content || '').replace(/</g, '&lt;')}</div>
+                        ${(e.discoveredDate || e.completedDate) ? `<div style="font-size:10px;color:#94a3b8;">${e.discoveredDate ? '발견 ' + e.discoveredDate : ''}${e.discoveredDate && e.completedDate ? ' · ' : ''}${e.completedDate ? '완료 ' + e.completedDate : ''}</div>` : ''}
                         <div style="display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px;border-top:1px dashed #e2e8f0;">
                             <span style="font-size:10.5px;color:#64748b;font-family:ui-monospace,monospace;">${e.round || ''}</span>
                             <span style="margin-left:auto;display:inline-flex;font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:20px;${_pkgDaStatusPillStyle(e.status)}">${e.status || '미조치'}</span>
@@ -13943,6 +13944,8 @@
             document.getElementById('pkgDaMeta').textContent = `${item.round || '-'} · ${item.color || '-'} · ${(item.qty || 0).toLocaleString()} BOX`;
             document.getElementById('pkgDaContent').value = entry ? (entry.content || '') : '';
             document.getElementById('pkgDaActionText').value = entry ? (entry.actionText || '') : '';
+            document.getElementById('pkgDaDiscoveredDate').value = entry ? (entry.discoveredDate || '') : '';
+            document.getElementById('pkgDaCompletedDate').value = entry ? (entry.completedDate || '') : '';
             document.getElementById('pkgDaDeleteBtn').style.display = entry ? 'flex' : 'none';
             document.getElementById('pkgDaFeedback').textContent = '';
             _pkgRenderDefectActionTypeChips();
