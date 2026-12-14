@@ -13860,10 +13860,18 @@
 
             const statusF = document.getElementById('pkgDaStatusFilter').value;
             const typeF = document.getElementById('pkgDaTypeFilter').value;
+            const dateStartF = document.getElementById('pkgDaDateStart').value;
+            const dateEndF = document.getElementById('pkgDaDateEnd').value;
             const q = (document.getElementById('pkgDaSearchInput').value || '').trim().toUpperCase();
             const filtered = entries.filter(e => {
                 if (statusF !== '전체' && (e.status || '미조치') !== statusF) return false;
                 if (typeF !== '전체' && (e.types || []).indexOf(typeF) < 0) return false;
+                if (dateStartF || dateEndF) {
+                    const d = e.discoveredDate || '';
+                    if (!d) return false;
+                    if (dateStartF && d < dateStartF) return false;
+                    if (dateEndF && d > dateEndF) return false;
+                }
                 if (q && !((e.code || '').toUpperCase().includes(q) || (e.content || '').toUpperCase().includes(q))) return false;
                 return true;
             });
