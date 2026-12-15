@@ -11480,6 +11480,12 @@
             if (fieldName === 'tags') {
                 return _pkgChangeTags(d).some(t => filterSet.has(PKG_TAG_LABELS[t] || t));
             }
+            // 구분/제품종류(요청, 2026-12-15)는 품목 행 자신의 값이 아니라 상세스펙
+            // 시트(코드 기준)에서 조회해야 하는 값이라, 다른 칼럼처럼 d[fieldName]을
+            // 바로 읽지 않고 전용 함수를 거친다 — 메인 제품검색 표 칼럼정리의 일부로
+            // "건명 칼럼 필터"와 같은 방식으로 추가됨.
+            if (fieldName === 'cat') return filterSet.has(_pkgItemProductCat(d));
+            if (fieldName === 'productType') return filterSet.has(_pkgItemProductType(d));
             return filterSet.has((d[fieldName] || '').toString());
         }
         function _pkgModalItemsExceptField(tab, exceptField) {
