@@ -10853,11 +10853,16 @@
             // 맨 왼쪽에 제품구분 추가(요청, 2026-12-01).
             return [it.cat || '', it.round || '', it.code || '', it.color || '', it.qty != null ? it.qty : ''];
         }
+        // 칼럼헤더 한 줄(요청, 2026-12-16: "포장강화는 칼럼헤더가 있어야해") — 품질검사
+        // 쪽 복사는 헤더 없이 값만 복사되길 원해서(바로 위 QC 수정 참고) 서로 다르게
+        // 간다 — 포장강화만 이 헤더 행을 맨 위에 붙인다.
+        const PKG_BULK_COPY_HEADERS = ['제품구분', '건명', '제품코드', '색상', '수량'];
         function _pkgBulkCopySelected(e) {
             if (!_pkgBulkItems.length) return;
             const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const htmlRows = _pkgBulkItems.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
-            const plainText = _pkgBulkItems.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
+            const headerRow = '<tr>' + PKG_BULK_COPY_HEADERS.map(v => '<th>' + esc(v) + '</th>').join('') + '</tr>';
+            const htmlRows = headerRow + _pkgBulkItems.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
+            const plainText = PKG_BULK_COPY_HEADERS.join('\t') + '\n' + _pkgBulkItems.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
             _pkgCopyRowsAsTable(htmlRows, plainText, e, _pkgBulkItems.length + '건 복사됨 (제품구분/건명/제품코드/색상/수량, 표에 붙여넣기 가능)');
         }
         // 제품검색 표에서 선택(단일/다중)만 해두고 Ctrl+C를 누르면, 일괄수정 모달을
