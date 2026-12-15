@@ -4093,7 +4093,11 @@
             state.filteredData.sort((a, b) => {
                 let valA = a[key];
                 let valB = b[key];
-                
+                // 구분/제품종류(요청, 2026-12-15) — 행 자신의 값이 아니라 상세스펙에서
+                // 조회해야 하는 값이라 정렬도 전용 함수를 거친다.
+                if (key === 'cat') { valA = _pkgItemProductCat(a); valB = _pkgItemProductCat(b); }
+                else if (key === 'productType' && valA === undefined) { valA = _pkgItemProductType(a); valB = _pkgItemProductType(b); }
+
                 if (valA === undefined || valA === null) valA = '-';
                 if (valB === undefined || valB === null) valB = '-';
                 
