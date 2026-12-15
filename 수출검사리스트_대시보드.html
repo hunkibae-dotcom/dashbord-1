@@ -13108,6 +13108,57 @@ function _qcRsToggleRowSelect(scope, key, ev) {
 const _qcNotifyRs = { rowSel: '#qcNotifyBody .rs-row[data-rs-key]', sel: () => _qcNotifySelected, lastClicked: { key: null }, onChange: () => _qcNotifyUpdateSelUi() };
 const _qcNewRs = { rowSel: '#qcNewBody .rs-row[data-rs-key]', sel: () => _qcNewSelected, lastClicked: { key: null }, onChange: () => _qcNewUpdateSelUi() };
 const _qcDrawingRs = { rowSel: '#qcDrawingBody .rs-row[data-rs-key]', sel: () => _qcDrawingSelected, lastClicked: { key: null }, onChange: () => _qcDrawingUpdateSelUi() };
+// 위 마우스 전용 드래그선택은 터치 환경(F.WORK 앱 WebView 등)에서는 손가락을 누른 채
+// 움직여도 mousemove가 계속 발생하지 않아 동작하지 않는다(요청, 2026-12-15: "품질검사
+// 앱의 신규품목 카드도 드래그선택이 안 된다") — 포장강화 앱 제품검색의 "길게 누르기
+// (450ms)+터치무브" 방식을 여기도 그대로 추가한다. 짧은 탭은 그대로 기존 mousedown
+// 경로(브라우저가 터치 후 합성해주는 click)로 처리되므로 건드리지 않는다.
+let _qcRsTouchTimer = null, _qcRsTouchActive = false, _qcRsTouchState = null;
+let _qcRsTouchStartX = 0, _qcRsTouchStartY = 0;
+function _qcRsSetupTouch(scope, containerId) {
+  const list = document.getElementById(containerId);
+  if (!list || list.dataset.rsTouchBound === '1') return; // 중복 바인딩 방지
+  list.dataset.rsTouchBound = '1';
+  list.addEventListener('touchstart', (e) => {
+    const row = e.target.closest(scope.rowSel);
+    if (!row) return;
+    const interactive = e.target.closest('input, select, button, a, [onclick]');
+    if (interactive && interactive !== row && row.contains(interactive)) return;
+    const touch = e.touches[0];
+    _qcRsTouchStartX = touch.clientX; _qcRsTouchStartY = touch.clientY;
+    _qcRsTouchActive = false;
+    const startKey = row.getAttribute('data-rs-key');
+    clearTimeout(_qcRsTouchTimer);
+    _qcRsTouchTimer = setTimeout(() => {
+      const rows = Array.from(document.querySelectorAll(scope.rowSel));
+      const keys = rows.map(r => r.getAttribute('data-rs-key'));
+      const anchorIdx = keys.indexOf(startKey);
+      if (anchorIdx === -1) return;
+      _qcRsTouchActive = true;
+      const sel = scope.sel();
+      _qcRsTouchState = { scope, anchorKey: startKey, anchorIdx, anchorWasSelected: sel.has(startKey), minIdx: anchorIdx, maxIdx: anchorIdx, originalSelected: new Set(sel) };
+      _qcRsApplyLiveRange(_qcRsTouchState, anchorIdx);
+    }, 450);
+  }, { passive: true });
+  list.addEventListener('touchmove', (e) => {
+    if (!e.touches || !e.touches.length) return;
+    const touch = e.touches[0];
+    if (!_qcRsTouchActive) {
+      const dx = touch.clientX - _qcRsTouchStartX, dy = touch.clientY - _qcRsTouchStartY;
+      if (Math.sqrt(dx * dx + dy * dy) > 10) { clearTimeout(_qcRsTouchTimer); _qcRsTouchTimer = null; }
+      return; // 길게 누르기 전 이동은 원래 스크롤 그대로
+    }
+    e.preventDefault();
+    if (!_qcRsTouchState) return;
+    const key = _qcRsKeyAtPoint(scope, touch.clientX, touch.clientY);
+    if (!key) return;
+    const curIdx = Array.from(document.querySelectorAll(scope.rowSel)).map(r => r.getAttribute('data-rs-key')).indexOf(key);
+    if (curIdx !== -1) _qcRsApplyLiveRange(_qcRsTouchState, curIdx);
+  }, { passive: false });
+  const endHandler = () => { clearTimeout(_qcRsTouchTimer); _qcRsTouchTimer = null; _qcRsTouchActive = false; _qcRsTouchState = null; };
+  list.addEventListener('touchend', endHandler, { passive: true });
+  list.addEventListener('touchcancel', endHandler, { passive: true });
+}
 
 function qcNotifyRender() {
   const body = document.getElementById('qcNotifyBody');
@@ -13160,6 +13211,7 @@ function qcNotifyRender() {
     }).join('');
   }
   _qcNotifyUpdateSelUi();
+  _qcRsSetupTouch(_qcNotifyRs, 'qcNotifyBody');
   const cnt = document.getElementById('qtabCnt-notify');
   if (cnt) cnt.textContent = _qcNotifyItems().length;
 }
@@ -13286,6 +13338,7 @@ function qcDrawingRender() {
     }).join('');
   }
   _qcDrawingUpdateSelUi();
+  _qcRsSetupTouch(_qcDrawingRs, 'qcDrawingBody');
   const cnt = document.getElementById('qtabCnt-drawing');
   if (cnt) cnt.textContent = allData.filter(d => d.도면미출력 && d.source !== 'archive').length;
 }
@@ -13446,6 +13499,7 @@ function qcNewRenderList() {
     }).join('');
   }
   _qcNewUpdateSelUi();
+  _qcRsSetupTouch(_qcNewRs, 'qcNewBody');
   const cnt = document.getElementById('qtabCnt-confirm');
   if (cnt) cnt.textContent = allData.filter(d => d.신규).length;
 }
