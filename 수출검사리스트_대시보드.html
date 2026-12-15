@@ -4477,25 +4477,26 @@ function _tblBulkCopySelected(e) {
   _qcNewCopyRows(htmlRows, plainText, e, items.length + '건 복사됨 (건명/단품코드/색상/수량, 표에 붙여넣기 가능)');
 }
 // 제품검색 표에서 선택(단일/다중)만 해두고 Ctrl+C를 누르면, 일괄수정 모달을 안 열어도
-// 그 모달의 "복사"와 똑같이 복사되게 한다(요청, 2026-12-15). 키보드 이벤트엔 좌표가
-// 없어 토스트는 항상 화면 가운데에 띄운다(e 자리에 null 전달).
-function _tblCopySelectedFromSearch() {
+// 그 모달의 "복사"와 똑같이 복사되게 한다(요청, 2026-12-15).
+// 버그 수정(요청, 2026-12-16: "붙여넣기해보니까 칼럼명까지 같이 복사") — keydown에서
+// e.preventDefault()를 해도 Ctrl+C가 별도로 일으키는 진짜 'copy' 이벤트 자체는 막지
+// 못해서, 그 순간 페이지에 남아있던 네이티브 선택(표 헤더까지 포함된 범위)을 브라우저가
+// 그대로 복사해버렸다 — 'copy' 이벤트에서 바로 막고 clipboardData에 동기적으로 써야
+// 확실하게 덮어써진다(비동기 navigator.clipboard.write는 이 경쟁을 못 이긴다).
+document.addEventListener('copy', function (e) {
+  const ae = document.activeElement;
+  const tag = (ae && ae.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || (ae && ae.isContentEditable)) return; // 평소 텍스트 복사는 그대로 둔다
   if (!_tblSelectedKeys.size) return;
   const items = Array.from(_tblSelectedKeys).map(k => window._mItemByMiKey && window._mItemByMiKey[k]).filter(Boolean);
   if (!items.length) return;
   const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const htmlRows = items.map(item => '<tr>' + _tblBulkRowFields(item).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
   const plainText = items.map(item => _tblBulkRowFields(item).join('\t')).join('\n');
-  _qcNewCopyRows(htmlRows, plainText, null, items.length + '건 복사됨 (건명/단품코드/색상/수량, 표에 붙여넣기 가능)');
-}
-document.addEventListener('keydown', function (e) {
-  if (!(e.ctrlKey || e.metaKey) || (e.key !== 'c' && e.key !== 'C')) return;
-  const ae = document.activeElement;
-  const tag = (ae && ae.tagName || '').toUpperCase();
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || (ae && ae.isContentEditable)) return; // 평소 텍스트 복사는 그대로 둔다
-  if (!_tblSelectedKeys.size) return;
   e.preventDefault();
-  _tblCopySelectedFromSearch();
+  e.clipboardData.setData('text/plain', plainText);
+  e.clipboardData.setData('text/html', '<table>' + htmlRows + '</table>');
+  _qcNewShowCopyToast(null, items.length + '건 복사됨 (건명/단품코드/색상/수량, 표에 붙여넣기 가능)');
 });
 function openTblBulkEditModal() {
   _tblBulkBasis = 'inprogress';
