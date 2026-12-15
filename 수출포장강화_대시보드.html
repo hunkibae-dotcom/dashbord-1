@@ -3773,117 +3773,12 @@
             });
             return list;
         }
-        function togglePtypeDropdown(e) {
-            e.stopPropagation();
-            const dd = document.getElementById('ptypeDropdown');
-            const arrow = document.getElementById('ptypeDropdownArrow');
-            const isOpen = !dd.classList.contains('hidden');
-            if (isOpen) {
-                _pkgPtypeDraft = null;
-            } else {
-                const list = _pkgPtypeListForSource();
-                _pkgPtypeDraft = activePtypeFilters.has('전체') ? new Set(list) : new Set(Array.from(activePtypeFilters).filter(v => list.includes(v)));
-                _pkgRenderPtypeDraftList();
-            }
-            dd.classList.toggle('hidden');
-            arrow.style.transform = isOpen ? '' : 'rotate(180deg)';
-        }
-        function _pkgRenderPtypeDraftList() {
-            const dd = document.getElementById('ptypeDropdown');
-            if (!dd || !_pkgPtypeDraft) return;
-            const list = _pkgPtypeListForSource();
-            const q = (document.getElementById('pkgPtypeSearchInput')?.value || '').trim().toLowerCase();
-            const visible = list.filter(s => s.toLowerCase().includes(q));
-            const rowsHtml = visible.map(s => {
-                const checked = _pkgPtypeDraft.has(s);
-                return `<label style="display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;font-size:13px;font-weight:600;color:#334155;">
-                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="_pkgPtypeDraftToggle('${s.replace(/'/g,"\\'")}', this.checked)" style="width:14px;height:14px;cursor:pointer;accent-color:#16A34A;flex-shrink:0;">
-                    <span>${s}</span>
-                </label>`;
-            }).join('') || '<div style="padding:14px 12px;color:#94a3b8;font-size:12px;text-align:center;">일치하는 항목이 없습니다</div>';
-            dd.innerHTML = `
-                <div style="padding:10px 12px 6px;display:flex;align-items:center;gap:6px;font-size:11.5px;">
-                    <button onclick="_pkgPtypeDraftSelectAll()" style="background:none;border:none;color:#2563eb;font-weight:700;cursor:pointer;padding:0;">모두 선택</button>
-                    <span style="color:#cbd5e1;">-</span>
-                    <button onclick="_pkgPtypeDraftClearAll()" style="background:none;border:none;color:#2563eb;font-weight:700;cursor:pointer;padding:0;">지우기</button>
-                    <span style="color:#94a3b8;font-weight:600;margin-left:auto;" id="pkgPtypeDraftCount"></span>
-                </div>
-                <div style="padding:0 12px 8px;">
-                    <div style="position:relative;">
-                        <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:11px;color:#94a3b8;"></i>
-                        <input type="text" id="pkgPtypeSearchInput" oninput="_pkgRenderPtypeDraftList()" placeholder="검색" style="width:100%;padding:6px 10px 6px 26px;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;outline:none;box-sizing:border-box;">
-                    </div>
-                </div>
-                <div style="max-height:220px;overflow-y:auto;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;padding:4px 0;">${rowsHtml}</div>
-                <div style="padding:10px 12px;display:flex;gap:8px;justify-content:flex-end;">
-                    <button onclick="_pkgPtypeCancelDropdown()" style="padding:6px 14px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:12.5px;font-weight:700;cursor:pointer;">취소</button>
-                    <button onclick="_pkgPtypeConfirmDropdown()" style="padding:6px 14px;border-radius:8px;border:none;background:#16A34A;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">확인</button>
-                </div>`;
-            const cnt = document.getElementById('pkgPtypeDraftCount');
-            if (cnt) cnt.textContent = visible.filter(s => _pkgPtypeDraft.has(s)).length + '/' + visible.length + ' 표시';
-        }
-        function _pkgPtypeDraftToggle(s, checked) {
-            if (!_pkgPtypeDraft) return;
-            if (checked) _pkgPtypeDraft.add(s); else _pkgPtypeDraft.delete(s);
-            const cnt = document.getElementById('pkgPtypeDraftCount');
-            if (cnt) {
-                const list = _pkgPtypeListForSource();
-                const q = (document.getElementById('pkgPtypeSearchInput')?.value || '').trim().toLowerCase();
-                const visible = list.filter(v => v.toLowerCase().includes(q));
-                cnt.textContent = visible.filter(v => _pkgPtypeDraft.has(v)).length + '/' + visible.length + ' 표시';
-            }
-        }
-        function _pkgPtypeDraftSelectAll() {
-            if (!_pkgPtypeDraft) return;
-            _pkgPtypeListForSource().forEach(s => _pkgPtypeDraft.add(s));
-            _pkgRenderPtypeDraftList();
-        }
-        function _pkgPtypeDraftClearAll() {
-            if (!_pkgPtypeDraft) return;
-            _pkgPtypeDraft.clear();
-            _pkgRenderPtypeDraftList();
-        }
-        function _pkgPtypeCancelDropdown() {
-            _pkgPtypeDraft = null;
-            document.getElementById('ptypeDropdown')?.classList.add('hidden');
-            const arrow = document.getElementById('ptypeDropdownArrow');
-            if (arrow) arrow.style.transform = '';
-        }
-        function _pkgPtypeConfirmDropdown() {
-            if (_pkgPtypeDraft) {
-                const list = _pkgPtypeListForSource();
-                // 전부 체크(=전체)든, 실수로 전부 해제(0개)든 둘 다 "필터 없음"으로 본다 —
-                // 0개 상태로 확인을 누르면 표가 영원히 0건으로 굳어버리는 함정이 되는 걸
-                // 막는다(요청, 2026-11-09: "제품종류 필터 적용해도 아무것도 검색이안되는데").
-                activePtypeFilters = (_pkgPtypeDraft.size === 0 || _pkgPtypeDraft.size >= list.length) ? new Set(['전체']) : new Set(_pkgPtypeDraft);
-            }
-            _pkgPtypeDraft = null;
-            document.getElementById('ptypeDropdown')?.classList.add('hidden');
-            const arrow = document.getElementById('ptypeDropdownArrow');
-            if (arrow) arrow.style.transform = '';
-            _syncPtypeFilterUI();
-            applyFilters();
-        }
-        function _syncPtypeFilterUI() {
-            const label = document.getElementById('ptypeFilterLabel');
-            if (!label) return;
-            if (activePtypeFilters.has('전체')) {
-                label.classList.add('hidden');
-            } else {
-                const list = Array.from(activePtypeFilters);
-                label.className = 'font-bold';
-                label.style.color = '#0ea5e9';
-                label.textContent = list.length > 1 ? (list[0] + ' 외 ' + (list.length - 1)) : (list[0] || '없음');
-                label.classList.remove('hidden');
-            }
-        }
-
-        // 제품구분 필터(요청, 2026-11-20: "제품검색창의 제품종류 필터 오른쪽에
-        // 제품구분필터도 추가해줘") — 제품종류 필터와 완전히 같은 구글시트 필터
-        // 패턴(draft→확인/취소)을 그대로 재사용한다. 제품구분은 상세스펙 조회가
-        // 필요 없이 품목 자신의 값(item.country)이라 바로 읽는다.
-        let activePcatFilters = new Set(['전체']);
-        let _pkgPcatDraft = null;
+        // 제품구분(요청, 2026-11-20) — 상세스펙 조회가 필요 없이 품목 자신의 값
+        // (item.country)이라 바로 읽는다. 구분/제품종류 칼럼 필터 UI는 이제 표 헤더의
+        // 구글시트 스타일 칼럼필터(_pkgColFilter*, tab='main')로 통합되어 있다 — 예전엔
+        // 이 값을 위해 툴바에 별도 드롭다운 버튼(제품종류▼/제품구분▼)과 그 전용
+        // 확인/취소 팝업 로직이 따로 있었는데, 칼럼필터와 기능이 겹쳐 버튼을 없애면서
+        // (요청, 2026-12-15) 그 전용 팝업 로직도 함께 정리했다.
         function _pkgItemProductCat(item) {
             return (item && item.country || '').toString().replace(/\s+/g, '').trim() || '미지정';
         }
