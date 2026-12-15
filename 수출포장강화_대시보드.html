@@ -4506,18 +4506,18 @@
             if (!_currentDetailProductCode) return;
             const sel = document.getElementById('pkgProductTypeSelect');
             const custom = document.getElementById('pkgProductTypeCustom');
-            const boxH = document.getElementById('pkgBoxHeight');
+            const nameEl = document.getElementById('pkgItemName');
             const productType = sel.value === '__custom__' ? custom.value.trim() : sel.value;
-            const boxHeight = boxH.value.trim();
-            const data = { productType, boxHeight };
+            const itemName = nameEl.value.trim();
+            const data = { productType, itemName };
             try { localStorage.setItem('pkgSpecOverride_' + _currentDetailProductCode, JSON.stringify(data)); } catch (e) {}
             // 어느 PC에서도 같게 보이도록 구글시트(상세스펙 탭)에도 올린다(요청,
             // 2026-10-26). 실패해도 이 브라우저엔 이미 저장됐으니 조용히 넘어간다.
             const code = _currentDetailProductCode;
-            _pkgServerSpecMap[code] = Object.assign({}, _pkgServerSpecMap[code], { code, productType, boxHeight });
+            _pkgServerSpecMap[code] = Object.assign({}, _pkgServerSpecMap[code], { code, productType, itemName });
             const specUrl = _pkgGasUrl();
             if (specUrl) {
-                fetch(specUrl, { method: 'POST', body: JSON.stringify({ action: 'updateProductSpec', code, productType, boxHeight }), signal: AbortSignal.timeout(20000) }).catch(() => {});
+                fetch(specUrl, { method: 'POST', body: JSON.stringify({ action: 'updateProductSpec', code, productType, itemName }), signal: AbortSignal.timeout(20000) }).catch(() => {});
             }
         }
 
@@ -15782,7 +15782,7 @@
                 { label: '건명', get: it => it.round },
                 { label: '제품코드', get: it => it.code },
                 { label: '제품 종류', get: () => ov.productType || '' },
-                { label: 'PE폼 높이', get: () => ov.boxHeight || '' },
+                { label: '단품명칭', get: () => ov.itemName || '' },
                 { label: '컬러', get: it => it.color || 'WW' },
                 { label: '수량(BOX)', get: it => it.qty },
                 { label: '강화(BOX)', get: it => it.strengthenedQty || 0 },
