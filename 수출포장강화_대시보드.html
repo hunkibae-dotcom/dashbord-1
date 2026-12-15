@@ -12048,12 +12048,12 @@
             const sel = document.getElementById(rowId + '_sel');
             if (!sel) return;
             const custom = document.getElementById(rowId + '_custom');
-            const heightInput = document.getElementById(rowId + '_height');
+            const nameInput = document.getElementById(rowId + '_name');
             const selVal = sel.value;
             const productType = selVal === '__custom__' ? (custom ? custom.value.trim() : '') : selVal;
-            const boxHeight = heightInput ? heightInput.value.trim() : '';
-            if (!productType && !boxHeight) delete _pkgMissingSpecDrafts[code];
-            else _pkgMissingSpecDrafts[code] = { selVal, productType, boxHeight };
+            const itemName = nameInput ? nameInput.value.trim() : '';
+            if (!productType && !itemName) delete _pkgMissingSpecDrafts[code];
+            else _pkgMissingSpecDrafts[code] = { selVal, productType, itemName };
             _pkgMissingSpecRefreshApplyBar();
             const row = sel.closest('div[style*="border-bottom"]');
             if (row) row.style.background = (code in _pkgMissingSpecDrafts) ? '#f0f9ff' : '';
