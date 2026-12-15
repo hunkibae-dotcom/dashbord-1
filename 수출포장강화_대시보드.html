@@ -11341,11 +11341,34 @@
             _pkgMissingSpecDismissed.add(code);
             renderPkgMissingSpecList();
         }
+        // 미구성 기준 확장(요청, 2026-12-15) — 제품종류뿐 아니라 단품명칭이 비어있는
+        // 품목도 "미구성"에 포함한다. 툴바의 "미구성/제품종류/단품명칭" 3단 토글 버튼
+        // (_pkgMissingSpecKindFilter)으로 그 안에서 다시 좁혀볼 수 있다.
+        let _pkgMissingSpecKindFilter = null; // null(미구성 전체) | 'type' | 'name'
+        function _pkgMissingSpecToggleKindFilter() {
+            _pkgMissingSpecKindFilter = _pkgMissingSpecKindFilter === null ? 'type'
+                : (_pkgMissingSpecKindFilter === 'type' ? 'name' : null);
+            renderPkgMissingSpecList();
+        }
+        function _pkgMissingSpecToggleBtnHtml() {
+            const st = _pkgMissingSpecKindFilter;
+            const label = st === 'type' ? '제품종류' : (st === 'name' ? '단품명칭' : '미구성');
+            const active = !!st;
+            const style = active
+                ? 'border:none;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:800;cursor:pointer;background:#0284c7;color:#fff;'
+                : 'border:1px solid #e2e8f0;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:700;cursor:pointer;background:#f8fafc;color:#64748b;';
+            return `<button type="button" onclick="_pkgMissingSpecToggleKindFilter()" title="누를 때마다 제품종류만 → 단품명칭만 → 전체 순으로 좁혀 봅니다" style="${style}">${label}</button>`;
+        }
         function _pkgMissingSpecList() {
             return _pkgActiveCodeRounds().filter(it => {
                 if (_pkgMissingSpecDismissed.has(it.code)) return false;
                 const spec = _pkgServerSpecMap[it.code] || {};
-                return !spec.productType;
+                const missingType = !spec.productType;
+                const missingName = !spec.itemName;
+                if (!missingType && !missingName) return false;
+                if (_pkgMissingSpecKindFilter === 'type') return missingType;
+                if (_pkgMissingSpecKindFilter === 'name') return missingName;
+                return true;
             });
         }
         function _pkgMissingTypeList() {
