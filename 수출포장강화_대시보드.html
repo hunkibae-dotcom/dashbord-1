@@ -4042,20 +4042,6 @@
                 document.getElementById('statusDropdownArrow').style.transform = '';
                 _pkgStatusDraft = null;
             }
-            const pdd = document.getElementById('ptypeDropdown');
-            if (pdd && !pdd.classList.contains('hidden')) {
-                pdd.classList.add('hidden');
-                const arrow = document.getElementById('ptypeDropdownArrow');
-                if (arrow) arrow.style.transform = '';
-                _pkgPtypeDraft = null;
-            }
-            const cdd = document.getElementById('pcatDropdown');
-            if (cdd && !cdd.classList.contains('hidden')) {
-                cdd.classList.add('hidden');
-                const arrow = document.getElementById('pcatDropdownArrow');
-                if (arrow) arrow.style.transform = '';
-                _pkgPcatDraft = null;
-            }
             // "상차별"(작업인원 추천 카드) 드롭다운도 바깥 클릭이면 닫는다.
             const wdd = document.getElementById('wfDateDropdown');
             if (wdd && !wdd.classList.contains('hidden')) wdd.classList.add('hidden');
@@ -4320,8 +4306,6 @@
                     const matchesColor = !colorQuery || _normSearchText(item.color || '').toLowerCase().includes(colorQuery);
                     const matchesNote = !noteQuery || _normSearchText(item.note || '').toLowerCase().includes(noteQuery);
                     const matchesStatus = activeStatusFilters.has('전체') || activeStatusFilters.has(item.status) || activeStatusFilters.has(item.statusLabel);
-                    const matchesPtype = activePtypeFilters.has('전체') || activePtypeFilters.has(_pkgItemProductType(item));
-                    const matchesPcat = activePcatFilters.has('전체') || activePcatFilters.has(_pkgItemProductCat(item));
                     let matchesPallet = true;
                     if (palletQuery) {
                         const _isS = item.status === '출고' || item.status === '피킹';
