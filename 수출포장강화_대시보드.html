@@ -3754,25 +3754,6 @@
             const spec = _pkgServerSpecMap[code];
             return spec && spec.itemName ? spec.itemName.toString().trim() : '';
         }
-        // 지금 표에 실제로 보이는 품목들(state.data+실재고)을 기준으로 종류 목록을 만든다 —
-        // PKG_PRODUCT_TYPES 순서를 우선하고, 거기 없는 값(직접입력으로 적어둔 값)은 뒤에
-        // 가나다순으로, "미지정"은 맨 끝에 둔다.
-        function _pkgPtypeListForSource() {
-            const seen = new Set();
-            const all = (state.data || []).concat(state.stockRowItems || []);
-            all.forEach(item => seen.add(_pkgItemProductType(item)));
-            const list = Array.from(seen);
-            list.sort((a, b) => {
-                if (a === '미지정') return 1;
-                if (b === '미지정') return -1;
-                const ia = PKG_PRODUCT_TYPES.indexOf(a), ib = PKG_PRODUCT_TYPES.indexOf(b);
-                if (ia === -1 && ib === -1) return a.localeCompare(b, 'ko');
-                if (ia === -1) return 1;
-                if (ib === -1) return -1;
-                return ia - ib;
-            });
-            return list;
-        }
         // 제품구분(요청, 2026-11-20) — 상세스펙 조회가 필요 없이 품목 자신의 값
         // (item.country)이라 바로 읽는다. 구분/제품종류 칼럼 필터 UI는 이제 표 헤더의
         // 구글시트 스타일 칼럼필터(_pkgColFilter*, tab='main')로 통합되어 있다 — 예전엔
