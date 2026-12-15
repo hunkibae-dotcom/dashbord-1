@@ -949,10 +949,14 @@ function _fworkPrefetchAll() {
     );
 
     // PE폼 — loadAll()이 기대하는 모양(원본 json) 그대로 저장.
+    // 캐시 키는 PE폼발주_대시보드.html의 PE_DATA_CACHE_KEY와 반드시 똑같아야 한다 —
+    // 그 파일이 발주이력에 _row(실제 시트 행 번호)를 추가하며 v1→v2로 올렸는데 여기는
+    // 안 맞춰서, 미리 받아둔 캐시를 PE폼 화면이 못 찾고 매번 다시 불러오고 있었다
+    // (버그 수정, 2026-12-15: "pe폼은 입장 시 따로 로딩창이 또 나온다").
     tasks.push(
         fetch(PE_GAS_URL, { signal: AbortSignal.timeout(15000) }).then(function(r){ return r.json(); })
             .then(function(json){
-                try { sessionStorage.setItem('pe_data_cache_v1', JSON.stringify(json)); } catch(e){}
+                try { sessionStorage.setItem('pe_data_cache_v2', JSON.stringify(json)); } catch(e){}
             }).catch(function(){}).finally(function(){ bump('pe'); })
     );
 
