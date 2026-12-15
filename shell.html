@@ -2000,6 +2000,116 @@
             if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = '오류: ' + e.message; }
         }
     }
+    // ── "확인"/"바코드" 탭 행 클릭+드래그 다중선택(요청, 2026-12-15) — PC 웹의
+    // _pkgRsMouseDown 계열과 같은 원리를 앱의 _sfSetupDragSelect(제품검색 카드
+    // 드래그선택)와 같은 터치 방식으로 일반화했다. 탭마다 쓰는 Set이 다르므로
+    // PKG_NI_RS_SCOPE로 묶어서 공용 함수가 tab 이름만 받아 처리한다.
+    const PKG_NI_RS_SCOPE = {
+        confirm: { listId: 'pkgNiBody-confirm', sel: () => _pkgNiSelConfirm, render: () => pkgNiRenderConfirm() },
+        barcode: { listId: 'pkgNiBody-barcode', sel: () => _pkgNiSelBarcode, render: () => pkgNiRenderBarcode() }
+    };
+    function _pkgNiRsRowsInOrder(tab) {
+        const list = document.getElementById(PKG_NI_RS_SCOPE[tab].listId);
+        if (!list) return [];
+        return Array.from(list.querySelectorAll('[data-rs-key]'));
+    }
+    function _pkgNiRsRefreshRowUi(tab) {
+        const set = PKG_NI_RS_SCOPE[tab].sel();
+        _pkgNiRsRowsInOrder(tab).forEach(row => {
+            row.style.background = set.has(row.getAttribute('data-rs-key')) ? 'rgba(0,176,255,.14)' : '';
+        });
+    }
+    function _pkgNiRsToggle(tab, key) {
+        const set = PKG_NI_RS_SCOPE[tab].sel();
+        if (set.has(key)) set.delete(key); else set.add(key);
+        _pkgNiUpdateSelUi(tab);
+        _pkgNiRsRefreshRowUi(tab);
+    }
+    function _pkgNiRsClick(tab, key, ev) {
+        const row = ev.currentTarget;
+        const interactive = ev.target.closest('button, a, input, select, [onclick]');
+        if (interactive && interactive !== row && row.contains(interactive)) return;
+        _pkgNiRsToggle(tab, key);
+    }
+    let _pkgNiRsDragTimer = null, _pkgNiRsDragActive = false, _pkgNiRsDragState = null;
+    let _pkgNiRsDragStartX = 0, _pkgNiRsDragStartY = 0, _pkgNiRsDragChanged = false;
+    function _pkgNiRsKeyAtPoint(tab, x, y) {
+        const el = document.elementFromPoint(x, y);
+        const list = document.getElementById(PKG_NI_RS_SCOPE[tab].listId);
+        const row = el && el.closest ? el.closest('[data-rs-key]') : null;
+        return (row && list && list.contains(row)) ? row.getAttribute('data-rs-key') : null;
+    }
+    function _pkgNiRsApplyLiveRange(tab, state, curIdx) {
+        const keys = _pkgNiRsRowsInOrder(tab).map(r => r.getAttribute('data-rs-key'));
+        state.minIdx = Math.min(state.minIdx, curIdx);
+        state.maxIdx = Math.max(state.maxIdx, curIdx);
+        const lo = Math.min(state.anchorIdx, curIdx), hi = Math.max(state.anchorIdx, curIdx);
+        const set = PKG_NI_RS_SCOPE[tab].sel();
+        let changed = false;
+        for (let i = state.minIdx; i <= state.maxIdx; i++) {
+            const k = keys[i];
+            if (k === undefined) continue;
+            const inRange = i >= lo && i <= hi;
+            const desired = inRange ? !state.anchorWasSelected : state.originalSelected.has(k);
+            if (desired !== set.has(k)) { if (desired) set.add(k); else set.delete(k); changed = true; }
+        }
+        return changed;
+    }
+    function _pkgNiRsSetupDragSelect(tab) {
+        const list = document.getElementById(PKG_NI_RS_SCOPE[tab].listId);
+        if (!list || list.dataset.rsDragBound === '1') return; // 중복 바인딩 방지
+        list.dataset.rsDragBound = '1';
+        list.addEventListener('touchstart', (e) => {
+            const row = e.target.closest('[data-rs-key]');
+            if (!row) return;
+            const touch = e.touches[0];
+            _pkgNiRsDragStartX = touch.clientX; _pkgNiRsDragStartY = touch.clientY;
+            _pkgNiRsDragActive = false; _pkgNiRsDragChanged = false;
+            const startKey = row.getAttribute('data-rs-key');
+            clearTimeout(_pkgNiRsDragTimer);
+            _pkgNiRsDragTimer = setTimeout(() => {
+                const keys = _pkgNiRsRowsInOrder(tab).map(r => r.getAttribute('data-rs-key'));
+                const anchorIdx = keys.indexOf(startKey);
+                if (anchorIdx === -1) return;
+                _pkgNiRsDragActive = true;
+                const set = PKG_NI_RS_SCOPE[tab].sel();
+                _pkgNiRsDragState = {
+                    anchorKey: startKey, anchorIdx, anchorWasSelected: set.has(startKey),
+                    minIdx: anchorIdx, maxIdx: anchorIdx, originalSelected: new Set(set)
+                };
+                const desired = !_pkgNiRsDragState.anchorWasSelected;
+                if (desired) set.add(startKey); else set.delete(startKey);
+                _pkgNiRsDragChanged = true;
+                _pkgNiRsRefreshRowUi(tab);
+                _pkgNiUpdateSelUi(tab);
+            }, 450);
+        }, { passive: true });
+        list.addEventListener('touchmove', (e) => {
+            if (!e.touches || !e.touches.length) return;
+            const touch = e.touches[0];
+            if (!_pkgNiRsDragActive) {
+                const dx = touch.clientX - _pkgNiRsDragStartX, dy = touch.clientY - _pkgNiRsDragStartY;
+                if (Math.sqrt(dx*dx+dy*dy) > 10) { clearTimeout(_pkgNiRsDragTimer); _pkgNiRsDragTimer = null; }
+                return; // 길게 누르기 전 이동은 원래 스크롤 그대로
+            }
+            e.preventDefault();
+            if (!_pkgNiRsDragState) return;
+            const key = _pkgNiRsKeyAtPoint(tab, touch.clientX, touch.clientY);
+            if (!key) return;
+            const curIdx = _pkgNiRsRowsInOrder(tab).map(r => r.getAttribute('data-rs-key')).indexOf(key);
+            if (curIdx === -1) return;
+            if (_pkgNiRsApplyLiveRange(tab, _pkgNiRsDragState, curIdx)) { _pkgNiRsDragChanged = true; _pkgNiRsRefreshRowUi(tab); _pkgNiUpdateSelUi(tab); }
+        }, { passive: false });
+        const endHandler = () => {
+            clearTimeout(_pkgNiRsDragTimer); _pkgNiRsDragTimer = null;
+            const wasActive = _pkgNiRsDragActive;
+            _pkgNiRsDragActive = false; _pkgNiRsDragState = null;
+            if (wasActive && _pkgNiRsDragChanged) PKG_NI_RS_SCOPE[tab].render();
+            _pkgNiRsDragChanged = false;
+        };
+        list.addEventListener('touchend', endHandler, { passive: true });
+        list.addEventListener('touchcancel', endHandler, { passive: true });
+    }
     function pkgNiRenderConfirm() {
         const sortEl = document.getElementById('pkgNiSortBtns-confirm');
         if (sortEl) sortEl.innerHTML = _pkgNiFieldBtnsHtml('confirm');
@@ -2011,7 +2121,7 @@
         else {
             body.innerHTML = list.map((it, idx) => {
                 const key = _pkgNiKey(it);
-                const checked = _pkgNiSelConfirm.has(key) ? 'checked' : '';
+                const selected = _pkgNiSelConfirm.has(key);
                 const shipDateNorm = _nd(it.date);
                 const shipDateShown = shipDateNorm || '';
                 const editingShip = _pkgNiShipDateEditKey === key;
@@ -2024,9 +2134,11 @@
                 const reuseDetailHtml = _pkgNiReuseInfo
                     ? `<div style="font-size:10.5px;color:#7e22ce;background:#faf5ff;border:1px solid #e9d5ff;border-radius:7px;padding:3px 7px;margin-top:2px;">재고활용 ${_pkgNiReuseInfo.total}EA 사용${_pkgNiReuseInfo.fromLabel ? ' · 원본: ' + _pkgNiReuseInfo.fromLabel : ' · 원본 기록 없음'}</div>`
                     : '';
-                return `<div style="display:flex;flex-direction:column;padding:9px 8px;border:1px solid var(--border);border-radius:10px;">
+                // 체크박스 대신 제품검색과 같은 "행 클릭+드래그 다중선택"으로 바꿨다(요청,
+                // 2026-12-15 — PC 웹은 2026-12-11에 이미 이렇게 바뀌었는데 앱만 체크박스로
+                // 남아있었음). data-rs-key로 _pkgNiRsSetupDragSelect가 행을 찾는다.
+                return `<div data-rs-key="${key}" onclick="_pkgNiRsClick('confirm','${key}',event)" style="display:flex;flex-direction:column;padding:9px 8px;border:1px solid var(--border);border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;${selected ? 'background:rgba(0,176,255,.14);' : ''}">
                     <div style="display:flex;align-items:flex-start;gap:9px;">
-                        <input type="checkbox" ${checked} onchange="pkgNiToggleOne('confirm','${key}',this.checked)" style="margin-top:2px;width:15px;height:15px;cursor:pointer;flex-shrink:0;">
                         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
                             <span style="font-size:13px;font-weight:700;color:var(--text);">${it.round||'-'}</span>
                             <div style="font-size:11px;color:var(--text-sub);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${tagsHtml}${_pkgNiRowMeta(it, [countryBadge])}</div>
@@ -2034,7 +2146,7 @@
                         </div>
                         <button type="button" onclick="event.stopPropagation();pkgNiToggleShipDateEdit('${key}')" title="상차일 지정/수정" style="margin-top:1px;width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--border);background:var(--icon-bg);color:${shipDateShown ? '#16a34a' : 'var(--text-sub)'};cursor:pointer;padding:0;-webkit-appearance:none;"><i class="fa-solid fa-calendar-days" style="font-size:9.5px;"></i></button>
                     </div>
-                    ${editingShip ? `<div style="display:flex;align-items:center;gap:6px;margin:6px 0 2px 24px;flex-wrap:wrap;">
+                    ${editingShip ? `<div onclick="event.stopPropagation()" style="display:flex;align-items:center;gap:6px;margin:6px 0 2px 24px;flex-wrap:wrap;">
                         <span style="font-size:11px;color:var(--text-sub);font-weight:700;">상차일</span>
                         <input type="date" id="${sdInputId}" value="${shipDateShown}" style="border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11.5px;color:var(--text);background:var(--bg);outline:none;">
                         <button type="button" onclick="_pkgNiSaveShipDate('${key}','${sdInputId}')" style="padding:4px 10px;border-radius:7px;border:none;background:#0284c7;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">저장</button>
@@ -2044,11 +2156,7 @@
             }).join('');
         }
         _pkgNiUpdateSelUi('confirm');
-    }
-    function pkgNiToggleOne(tab, key, checked) {
-        const set = tab === 'confirm' ? _pkgNiSelConfirm : _pkgNiSelBarcode;
-        if (checked) set.add(key); else set.delete(key);
-        _pkgNiUpdateSelUi(tab);
+        _pkgNiRsSetupDragSelect('confirm');
     }
     function pkgNiToggleSelectAll(tab) {
         const list = tab === 'confirm' ? _pkgNiDisplayList('confirm') : _pkgNiDisplayList('barcode');
@@ -2354,9 +2462,8 @@
         else {
             body.innerHTML = list.map(it => {
                 const key = _pkgNiKey(it);
-                const checked = _pkgNiSelBarcode.has(key) ? 'checked' : '';
-                return `<div style="display:flex;align-items:flex-start;gap:9px;padding:9px 8px;border:1px solid var(--border);border-radius:10px;">
-                    <input type="checkbox" ${checked} onchange="pkgNiToggleOne('barcode','${key}',this.checked)" style="margin-top:2px;width:15px;height:15px;cursor:pointer;flex-shrink:0;">
+                const selected = _pkgNiSelBarcode.has(key);
+                return `<div data-rs-key="${key}" onclick="_pkgNiRsClick('barcode','${key}',event)" style="display:flex;align-items:flex-start;gap:9px;padding:9px 8px;border:1px solid var(--border);border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;${selected ? 'background:rgba(0,176,255,.14);' : ''}">
                     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
                         <span style="font-size:13px;font-weight:700;color:var(--text-sub);">${it.round||'-'}</span>
                         <div style="font-size:11px;color:var(--text-sub);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2369,6 +2476,7 @@
             }).join('');
         }
         _pkgNiUpdateSelUi('barcode');
+        _pkgNiRsSetupDragSelect('barcode');
     }
     async function pkgNiMarkBarcode() {
         const list = _pkgNiBarcodeList().filter(it => _pkgNiSelBarcode.has(_pkgNiKey(it)));
@@ -8017,6 +8125,8 @@
         _startSlideTimer();
         _presenceInit();
         _sfSetupDragSelect(); // 제품검색 카드 길게눌러 드래그 다중선택(요청, 2026-12-04)
+        _pkgNiRsSetupDragSelect('confirm'); // 신규품목확인 확인/바코드 탭도 동일하게(요청, 2026-12-15)
+        _pkgNiRsSetupDragSelect('barcode');
 
         // F.WORK 앱 "코드 검색" 메뉴에서 진입 시(?openScan=1) 스캐너 자동 오픈 — 전엔
         // 데이터 로딩과 상관없이 400ms 뒤 무조건 열어서, 느린 네트워크에서는 데이터가
