@@ -257,7 +257,7 @@
                 </div>
             </div>
 
-            <!-- 탭2: 미구성 품목(제품종류·PE폼높이 누락) -->
+            <!-- 탭2: 미구성 품목(제품종류·단품명칭 누락) -->
             <div id="pkgNiTab-missing" style="display:none;flex-direction:column;flex:1;min-height:0;">
                 <div id="pkgNiSortBtns-missing" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;flex-shrink:0;"></div>
                 <div id="pkgNiDateFilterRow-missing" style="flex-shrink:0;"></div>
@@ -1600,9 +1600,35 @@
         _pkgNiMissingDismissed.add(code);
         pkgNiRenderMissing();
     }
-    // PE폼 높이는 미구성 기준에서 뺐다(요청, 2026-10-29) — 제품종류만 비어있으면 미구성.
+    // 미구성 기준 확장(요청, 2026-12-15, PC 웹과 동일) — 제품종류뿐 아니라 단품명칭이
+    // 비어있는 품목도 미구성에 포함한다. 툴바의 "미구성/제품종류/단품명칭" 3단 토글
+    // (_pkgNiMissingKindFilter)으로 그 안에서 다시 좁혀볼 수 있다.
+    let _pkgNiMissingKindFilter = null; // null(전체) | 'type' | 'name'
+    function _pkgNiToggleMissingKindFilter() {
+        _pkgNiMissingKindFilter = _pkgNiMissingKindFilter === null ? 'type'
+            : (_pkgNiMissingKindFilter === 'type' ? 'name' : null);
+        pkgNiRenderMissing();
+    }
+    function _pkgNiMissingToggleBtnHtml() {
+        const st = _pkgNiMissingKindFilter;
+        const label = st === 'type' ? '제품종류' : (st === 'name' ? '단품명칭' : '미구성');
+        const active = !!st;
+        const style = active
+            ? 'margin-left:14px;border:none;border-radius:16px;padding:3px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:#0284c7;color:#fff;'
+            : 'margin-left:14px;border:1px solid var(--border);border-radius:16px;padding:3px 9px;font-size:10.5px;font-weight:700;cursor:pointer;background:var(--icon-bg);color:var(--text-sub);';
+        return `<button onclick="_pkgNiToggleMissingKindFilter()" title="누를 때마다 제품종류만 → 단품명칭만 → 전체 순으로 좁혀 봅니다" style="${style}-webkit-appearance:none;">${label}</button>`;
+    }
     function _pkgNiMissingList() {
-        return _pkgNiBaseCodeList().filter(d => { if (_pkgNiMissingDismissed.has(d.code)) return false; const s = _pkgNiSpecMap[d.code] || {}; return !s.productType; });
+        return _pkgNiBaseCodeList().filter(d => {
+            if (_pkgNiMissingDismissed.has(d.code)) return false;
+            const s = _pkgNiSpecMap[d.code] || {};
+            const missingType = !s.productType;
+            const missingName = !s.itemName;
+            if (!missingType && !missingName) return false;
+            if (_pkgNiMissingKindFilter === 'type') return missingType;
+            if (_pkgNiMissingKindFilter === 'name') return missingName;
+            return true;
+        });
     }
     // 유형 선택: PE폼 유형이 없는 코드 — 진행이 "재고활용"인 품목은 제외(요청, 2026-10-28 #2:
     // "유형선택에서 진행이 재고활용인 품목은 제외해줘"). 건명이 공백인 품목도 제외(요청,
@@ -1810,7 +1836,8 @@
         </div>`;
     }
     function _pkgNiFieldBtnsHtml(tab) {
-        return PKG_NI_FIELD_DEFS[tab].map(([k,label]) => _pkgNiColFilterBtnHtml(tab, k, label)).join('') + _pkgNiCalBtnHtml(tab);
+        const extra = tab === 'missing' ? _pkgNiMissingToggleBtnHtml() : '';
+        return PKG_NI_FIELD_DEFS[tab].map(([k,label]) => _pkgNiColFilterBtnHtml(tab, k, label)).join('') + extra + _pkgNiCalBtnHtml(tab);
     }
 
     // ─── 날짜 기간 필터(상차일/납기일/입고일/포장완료일) — PC 웹 제품검색 상단과 동일 기준 ───
@@ -2140,18 +2167,20 @@
             const rid = 'pkgNiMs_' + it.code.replace(/[^A-Z0-9]/g,'_');
             const country = it.country || it.div || '';
             const curPt = draft ? draft.productType : (s.productType||'');
-            const curBh = draft ? draft.boxHeight : (s.boxHeight||'');
+            const curName = draft ? draft.itemName : (s.itemName||'');
             return `<div style="padding:9px 8px;border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;gap:6px;${staged ? 'background:rgba(2,132,199,.08);' : ''}">
                 <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span>${it.round||'-'}</span>
                     <span style="font-family:ui-monospace,monospace;font-weight:600;color:var(--text-sub);font-size:11.5px;">${it.code}</span>
                     ${country ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef3c7;color:#b45309;">${country}</span>` : ''}
+                    ${!s.productType ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fee2e2;color:#dc2626;">제품종류 없음</span>` : ''}
+                    ${!s.itemName ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fee2e2;color:#dc2626;">단품명칭 없음</span>` : ''}
                     ${staged ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#0284c7;color:#fff;">적용대기</span>` : ''}
                     <button type="button" onclick="_pkgNiMissingDismiss('${it.code}')" title="목록에서만 치우기(시트는 그대로 둠)" style="margin-left:auto;width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;-webkit-appearance:none;"><i class="fa-solid fa-xmark" style="font-size:9.5px;"></i></button>
                 </div>
                 <div style="display:flex;gap:6px;">
+                    <input id="${rid}_name" type="text" placeholder="단품명칭" value="${curName}" oninput="_pkgNiStageMissing('${it.code}')" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
                     <input id="${rid}_pt" type="text" placeholder="제품종류" value="${curPt}" oninput="_pkgNiStageMissing('${it.code}')" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
-                    <input id="${rid}_bh" type="text" placeholder="PE폼 높이" value="${curBh}" oninput="_pkgNiStageMissing('${it.code}')" style="width:90px;flex-shrink:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
                 </div>
             </div>`;
         }).join('');
@@ -2161,17 +2190,17 @@
     // 버튼으로 한꺼번에 보낸다. 여기는(PC 웹과 달리) 행을 접었다 펼치는 아코디언이
     // 없어서 입력칸이 항상 DOM에 남아있으므로 재렌더로 값이 날아가는 문제는 없지만,
     // draft로 통일해두면 적용 시점에 일관되게 읽을 수 있고 배경색으로 바로 표시된다.
-    let _pkgNiMissingDrafts = {}; // code -> {productType, boxHeight}
+    let _pkgNiMissingDrafts = {}; // code -> {productType, itemName}
     let _pkgNiTypeDrafts = {}; // code -> peType 문자열
     function _pkgNiStageMissing(code) {
         const rid = 'pkgNiMs_' + code.replace(/[^A-Z0-9]/g,'_');
         const ptEl = document.getElementById(rid + '_pt');
         if (!ptEl) return;
-        const bhEl = document.getElementById(rid + '_bh');
+        const nameEl = document.getElementById(rid + '_name');
         const productType = (ptEl.value || '').trim();
-        const boxHeight = (bhEl ? bhEl.value : '').trim();
-        if (!productType && !boxHeight) delete _pkgNiMissingDrafts[code];
-        else _pkgNiMissingDrafts[code] = { productType, boxHeight };
+        const itemName = (nameEl ? nameEl.value : '').trim();
+        if (!productType && !itemName) delete _pkgNiMissingDrafts[code];
+        else _pkgNiMissingDrafts[code] = { productType, itemName };
         _pkgNiRefreshApplyBar('missing');
         const row = ptEl.closest('div[style*="border-radius:10px"]');
         if (row) row.style.background = (code in _pkgNiMissingDrafts) ? 'rgba(2,132,199,.08)' : '';
@@ -2191,16 +2220,16 @@
     async function _pkgNiApplyMissingOne(code) {
         const draft = _pkgNiMissingDrafts[code];
         if (!draft) return true; // 대상이 아니면 실패로 안 침
-        const { productType, boxHeight } = draft;
-        if (!productType && !boxHeight) return true;
+        const { productType, itemName } = draft;
+        if (!productType && !itemName) return true;
         const payload = { action: 'updateProductSpec', code: code };
         if (productType) payload.productType = productType;
-        if (boxHeight) payload.boxHeight = boxHeight;
+        if (itemName) payload.itemName = itemName;
         try {
             const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload), signal: AbortSignal.timeout(20000) }).then(r => r.json());
             if (res && res.result === 'error') return false;
         } catch (e) { return false; }
-        _pkgNiSpecMap[code] = Object.assign({}, _pkgNiSpecMap[code], { code: code }, productType ? { productType } : {}, boxHeight ? { boxHeight } : {});
+        _pkgNiSpecMap[code] = Object.assign({}, _pkgNiSpecMap[code], { code: code }, productType ? { productType } : {}, itemName ? { itemName } : {});
         _pkgNiPersistSpecCache();
         return true;
     }
@@ -2246,12 +2275,12 @@
     async function _pkgNiSaveTypeSpec(code) {
         const rid = 'pkgNiTs_' + code.replace(/[^A-Z0-9]/g,'_');
         const productType = (document.getElementById(rid + '_pt').value || '').trim();
-        const boxHeight = (document.getElementById(rid + '_bh').value || '').trim();
-        if (!productType && !boxHeight) return;
+        const itemName = (document.getElementById(rid + '_name').value || '').trim();
+        if (!productType && !itemName) return;
         const payload = { action: 'updateProductSpec', code: code };
         if (productType) payload.productType = productType;
-        if (boxHeight) payload.boxHeight = boxHeight;
-        _pkgNiSpecMap[code] = Object.assign({}, _pkgNiSpecMap[code], { code: code }, productType ? { productType } : {}, boxHeight ? { boxHeight } : {});
+        if (itemName) payload.itemName = itemName;
+        _pkgNiSpecMap[code] = Object.assign({}, _pkgNiSpecMap[code], { code: code }, productType ? { productType } : {}, itemName ? { itemName } : {});
         _pkgNiPersistSpecCache();
         try { await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload), signal: AbortSignal.timeout(20000) }); } catch (e) {}
         _pkgNiTypeSpecEditCode = null;
@@ -2260,7 +2289,7 @@
     // ── 탭3: 유형 선택 ──
     // 건명 옆 "상세스펙" 버튼(요청, 2026-10-29: "바로가서 제품유형좀 수정하게") — 앱에는
     // 포장강화 PC 웹 같은 별도 사이드바 패널이 없어서, 미구성 품목 탭과 같은 방식(인라인
-    // 펼침 + 제품종류/PE폼높이 입력 + 저장)으로 그 자리에서 바로 고치게 한다.
+    // 펼침 + 제품종류/단품명칭 입력 + 저장)으로 그 자리에서 바로 고치게 한다.
     let _pkgNiTypeSpecEditCode = null;
     function pkgNiToggleTypeSpecEdit(code) {
         _pkgNiTypeSpecEditCode = (_pkgNiTypeSpecEditCode === code) ? null : code;
@@ -2294,8 +2323,8 @@
                 </div>
                 <div style="font-size:10.5px;color:var(--text-sub);display:flex;gap:8px;flex-wrap:wrap;">${dates}</div>
                 ${editingSpec ? `<div style="display:flex;gap:6px;">
+                    <input id="${rid}_name" type="text" placeholder="단품명칭" value="${s.itemName||''}" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
                     <input id="${rid}_pt" type="text" placeholder="제품종류" value="${s.productType||''}" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
-                    <input id="${rid}_bh" type="text" placeholder="PE폼 높이" value="${s.boxHeight||''}" style="width:90px;flex-shrink:0;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12px;background:var(--input-bg,#fff);color:var(--text);">
                     <button onclick="_pkgNiSaveTypeSpec('${it.code}')" style="flex-shrink:0;padding:0 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;font-size:12px;cursor:pointer;-webkit-appearance:none;">저장</button>
                 </div>` : ''}
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -4988,6 +5017,9 @@
             const _sfDiv = (d.div||'').replace(/'/g,"\\'");
             const _sfSrc = (d.source||'').replace(/'/g,"\\'");
             const dblClickHandler = `openItemEdit('${(d.code||'').replace(/'/g,"\\'")}','${(d.round||'').replace(/'/g,"\\'")}','${(d.color||'').replace(/'/g,"\\'")}',${_sfRow || 'null'},'${_sfDiv}','${_sfSrc}')`;
+            // 단품명칭(요청, 2026-12-15) — PC 웹 제품검색 표의 단품명칭 칼럼과 같은 값을
+            // 카드에도 한 줄 보여준다. 길면 말줄임(ellipsis).
+            const _itemName = (_pkgNiSpecMap[(d.code||'').toString().trim().toUpperCase()] || {}).itemName || '';
             return `<div onclick="${clickHandler}" ondblclick="${dblClickHandler}" data-sf-key="${key.replace(/"/g,'&quot;')}" style="display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid var(--divider);cursor:pointer;-webkit-tap-highlight-color:transparent;background:${rowBg};">
                 <div style="width:50px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
                     <span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:${sc}22;color:${sc};white-space:nowrap;">${d.status||'-'}</span>
@@ -4998,6 +5030,7 @@
                         <span style="font-size:13px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.1px;flex-shrink:0;">${d.code||'-'}</span>
                         <span style="font-size:11.5px;font-weight:600;color:var(--text-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.round||''}</span>
                     </div>
+                    ${_itemName ? `<div style="font-size:10px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${_itemName}</div>` : ''}
                     <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
                         ${d.color ? `<span style="font-size:10.5px;font-weight:700;color:var(--text-sub);background:var(--input-bg);border-radius:5px;padding:1px 6px;">${d.color}</span>` : ''}
                         <span style="font-size:10.5px;color:var(--text-sub);font-family:ui-monospace,monospace;">${(d.qty||0).toLocaleString()}BOX</span>
@@ -5114,16 +5147,18 @@
             </div>`;
         }).join('');
 
-        // 제품종류/PE폼높이는 구글시트(상세스펙 탭, _pkgNiSpecMap)에서 받아온 값이
+        // 제품종류/단품명칭은 구글시트(상세스펙 탭, _pkgNiSpecMap)에서 받아온 값이
         // 있으면 그걸 우선 쓰고, 아직 이 코드가 시트에 없으면(이 기기에서 예전에
         // 적어뒀지만 아직 옮겨지지 않은 값) 레거시 로컬값을 그대로 보여준다 — PC
-        // 웹의 loadPkgSpecOverride와 같은 방식(요청, 2026-11-02).
+        // 웹의 loadPkgSpecOverride와 같은 방식(요청, 2026-11-02). PE폼 높이는 업무상
+        // 거의 안 써서 빼고 그 자리를 단품명칭으로 바꿨다(요청, 2026-12-15 — PC 웹
+        // 상세스펙창과 동일하게 단품명칭/제품종류 순서로 통일).
         let _specOv = {};
         if (dc) {
             try { _specOv = JSON.parse(localStorage.getItem('pkgSpecOverride_' + dc) || '{}'); } catch (e) {}
             const serverEntry = _pkgNiSpecMap[dc.toString().trim().toUpperCase()];
-            if (serverEntry && (serverEntry.productType || serverEntry.boxHeight)) {
-                _specOv = { productType: serverEntry.productType || '', boxHeight: serverEntry.boxHeight || '' };
+            if (serverEntry && (serverEntry.productType || serverEntry.itemName)) {
+                _specOv = { productType: serverEntry.productType || '', itemName: serverEntry.itemName || '' };
             }
         }
         const _dcAttr = (dc||'').replace(/'/g, "&#39;");
@@ -5135,12 +5170,12 @@
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <div style="background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
-                    <div style="font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--label);text-transform:uppercase;margin-bottom:4px;">제품 종류 · 직접입력</div>
-                    <input type="text" value="${(_specOv.productType||'').replace(/"/g,'&quot;')}" placeholder="예: 상판" ${dc?'':'disabled'} oninput="saveSpecOverride('${_dcAttr}', 'productType', this.value)" style="width:100%;background:transparent;border:none;outline:none;font-size:12.5px;font-weight:700;color:var(--text);">
+                    <div style="font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--label);text-transform:uppercase;margin-bottom:4px;">단품명칭 · 직접입력</div>
+                    <input type="text" value="${(_specOv.itemName||'').replace(/"/g,'&quot;')}" placeholder="직접 입력" ${dc?'':'disabled'} oninput="saveSpecOverride('${_dcAttr}', 'itemName', this.value)" style="width:100%;background:transparent;border:none;outline:none;font-size:12.5px;font-weight:700;color:var(--text);">
                 </div>
                 <div style="background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
-                    <div style="font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--label);text-transform:uppercase;margin-bottom:4px;">PE폼 높이</div>
-                    <input type="text" value="${(_specOv.boxHeight||'').replace(/"/g,'&quot;')}" placeholder="직접 입력" ${dc?'':'disabled'} oninput="saveSpecOverride('${_dcAttr}', 'boxHeight', this.value)" style="width:100%;background:transparent;border:none;outline:none;font-size:12.5px;font-weight:700;color:var(--text);">
+                    <div style="font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--label);text-transform:uppercase;margin-bottom:4px;">제품 종류 · 직접입력</div>
+                    <input type="text" value="${(_specOv.productType||'').replace(/"/g,'&quot;')}" placeholder="예: 상판" ${dc?'':'disabled'} oninput="saveSpecOverride('${_dcAttr}', 'productType', this.value)" style="width:100%;background:transparent;border:none;outline:none;font-size:12.5px;font-weight:700;color:var(--text);">
                 </div>
             </div>
             <div style="font-size:9.5px;color:var(--label);line-height:1.5;">해당 치수는 PE폼 포장강화 상태 기준입니다. 각 치수는 평균값을 나타냅니다.</div>
@@ -5187,7 +5222,7 @@
 
         list.innerHTML = Object.entries(groups).slice(0,5).map(([, items]) => _pkgSpecCardHtml(items[0].code, items)).join('');
     }
-    // 제품 종류/PE폼 높이는 자동계산이 아니라 사람이 직접 적어서 코드별로 누적
+    // 제품 종류/단품명칭은 자동계산이 아니라 사람이 직접 적어서 코드별로 누적
     // 기록해두는 값이라 localStorage에 저장한다(PC 대시보드와 같은 키 이름 사용).
     function saveSpecOverride(code, field, value) {
         if (!code) return;
@@ -5197,7 +5232,7 @@
         try { localStorage.setItem('pkgSpecOverride_' + code, JSON.stringify(ov)); } catch (e) {}
         // PC 웹(수출포장강화_대시보드.html)과 같은 방식으로 구글시트(상세스펙 탭)에도
         // 올린다(요청, 2026-11-02 — 전엔 이 기기에만 저장돼서 PC 웹/다른 기기와 안
-        // 맞았다). field는 'productType' 또는 'boxHeight' 중 하나.
+        // 맞았다). field는 'productType' 또는 'itemName' 중 하나.
         const codeUpper = code.toString().trim().toUpperCase();
         _pkgNiSpecMap[codeUpper] = Object.assign({}, _pkgNiSpecMap[codeUpper], { code: codeUpper, [field]: value });
         _pkgNiPersistSpecCache();
@@ -7402,6 +7437,8 @@
             const ieTypeEl = document.getElementById('ieType');
             if (ieCodeTypeEl) ieCodeTypeEl.textContent = _ieOv.productType || '—';
             if (ieTypeEl) ieTypeEl.textContent = _ieOv.productType || '—';
+            const ieItemNameEl = document.getElementById('ieItemName');
+            if (ieItemNameEl) ieItemNameEl.textContent = (_ieServerSpec && _ieServerSpec.itemName) ? _ieServerSpec.itemName : '-';
             const _iePe = _pkgEffectivePeType(item);
             _ieOrigPeType = _iePe.type; _ieOrigPeSpec = _iePe.spec;
             const iePeTypeInp = document.getElementById('iePeType');
@@ -8123,11 +8160,19 @@
           <div id="ieStatusOpts"></div>
           <div id="ieMigrateNote" style="display:none;margin-top:9px;font-size:11px;font-weight:700;color:#FF9100;background:rgba(255,145,0,.1);border:1px solid rgba(255,145,0,.3);border-radius:8px;padding:7px 9px;"></div>
         </div>
-        <div style="flex:1;min-width:0;background:rgba(0,230,118,.08);border:1.5px solid rgba(0,230,118,.3);border-radius:14px;padding:14px;">
-          <div style="font-size:11px;font-weight:700;color:var(--label);letter-spacing:.04em;margin-bottom:10px;">&nbsp;</div>
-          <label title="상차 준비완료" style="display:flex;align-items:center;gap:9px;color:#00B0A0;font-size:12.5px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;">
-            <input type="checkbox" id="ieShipReadyChk" style="width:17px;height:17px;accent-color:#00B0A0;cursor:pointer;margin:0;flex-shrink:0;"> 상차 준비완료
-          </label>
+        <!-- PC 웹과 같은 "단품명칭 박스 + 상차준비완료 박스"로 분리 — 가로줄(수평선)로
+             나눠 위/아래 2개 박스가 되게 한다(요청, 2026-12-15: "가로로 나눠달라고
+             했는데 세로로 나뉘어있다"). -->
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+          <div style="flex:1;min-width:0;background:var(--input-bg);border:1px solid var(--border);border-radius:14px;padding:14px;">
+            <div style="font-size:11px;font-weight:700;color:var(--label);letter-spacing:.04em;margin-bottom:8px;">단품명칭</div>
+            <div id="ieItemName" style="font-size:12.5px;font-weight:700;color:var(--text);word-break:break-all;">-</div>
+          </div>
+          <div style="flex:1;min-width:0;background:rgba(0,230,118,.08);border:1.5px solid rgba(0,230,118,.3);border-radius:14px;padding:14px;display:flex;align-items:center;">
+            <label title="상차 준비완료" style="display:flex;align-items:center;gap:9px;color:#00B0A0;font-size:12.5px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;">
+              <input type="checkbox" id="ieShipReadyChk" style="width:17px;height:17px;accent-color:#00B0A0;cursor:pointer;margin:0;flex-shrink:0;"> 상차 준비완료
+            </label>
+          </div>
         </div>
       </div>
 
