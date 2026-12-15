@@ -1343,26 +1343,26 @@
                     <thead>
                         <tr id="mainTableHeadRow" class="text-[12px] uppercase tracking-wider select-none" style="background:#fff;color:#94a3b8;border-bottom:2px solid #f1f5f9;white-space:nowrap;position:sticky;top:0;z-index:10;">
                             <th class="py-2.5 px-3 font-semibold text-center" style="width:34px;">#</th>
+                            <!-- 칼럼정리(요청, 2026-12-15) — 품질검사 제품검색과 비슷하게 구분/건명/
+                                 단품코드/단품명칭/색상/수량/제품종류/납기일/상차일/재포장일 순으로
+                                 재배치. 구분·제품종류는 건명 칼럼필터와 같은 방식(클릭→체크박스 팝업). -->
+                            <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-cat"></th>
                             <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-round"></th>
                             <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-code"></th>
+                            <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;">단품명칭</th>
                             <th onclick="handleSort('color')" class="py-2.5 px-3 font-semibold cursor-pointer text-center transition-colors" style="user-select:none;" onmouseover="this.style.color='#475569'" onmouseout="this.style.color='#94a3b8'">
                                 색상 <span id="sort-icon-color" class="ml-0.5"><i class="fa-solid fa-sort text-[9px]"></i></span>
                             </th>
                             <th onclick="handleSort('qty')" class="py-2.5 px-3 font-semibold cursor-pointer text-center transition-colors" style="user-select:none;" onmouseover="this.style.color='#475569'" onmouseout="this.style.color='#94a3b8'">
                                 수량 <span id="sort-icon-qty" class="ml-0.5"><i class="fa-solid fa-sort text-[9px]"></i></span>
                             </th>
+                            <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-productType"></th>
                             <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-dueDate"></th>
-                            <!-- "등록일자(포장일)"로 뭉쳐 있던 칸을 "포장일"로 정리하고, 유명무실하던
+                            <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-date"></th>
+                            <!-- "등록일자(포장일)"로 뭉쳐 있던 칸을 "재포장일"로 정리하고, 유명무실하던
                                  상차준비 칼럼(전부 "-") 자리로 옮겼다(요청, 2026-10-29). 상차준비
                                  완료 여부는 이제 행 배경색(노란색)으로 대신 보여준다. -->
                             <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-regDate"></th>
-                            <th class="py-2.5 px-3 font-semibold text-left" style="user-select:none;position:relative;" id="pkgMainColTh-date"></th>
-                            <th onclick="handleSort('strengthenedQty')" class="py-2.5 px-2 font-semibold cursor-pointer text-center transition-colors" style="user-select:none;" onmouseover="this.style.color='#475569'" onmouseout="this.style.color='#94a3b8'">
-                                강화(BOX) <span id="sort-icon-strengthenedQty" class="ml-0.5"><i class="fa-solid fa-sort text-[9px]"></i></span>
-                            </th>
-                            <th onclick="handleSort('shippedQty')" class="py-2.5 px-2 font-semibold cursor-pointer text-center transition-colors" style="user-select:none;" onmouseover="this.style.color='#475569'" onmouseout="this.style.color='#94a3b8'">
-                                출고(BOX) <span id="sort-icon-shippedQty" class="ml-0.5"><i class="fa-solid fa-sort text-[9px]"></i></span>
-                            </th>
                             <th onclick="handleSort('_cbm')" class="py-2.5 px-2 font-semibold cursor-pointer text-center transition-colors" style="user-select:none;" onmouseover="this.style.color='#475569'" onmouseout="this.style.color='#94a3b8'">
                                 CBM <span id="sort-icon-_cbm" class="ml-0.5"><i class="fa-solid fa-sort text-[9px]"></i></span>
                             </th>
