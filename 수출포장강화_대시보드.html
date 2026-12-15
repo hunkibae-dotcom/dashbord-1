@@ -11707,7 +11707,10 @@
             </div>`;
         }
         function _pkgModalFieldBtnsHtml(tab) {
-            return PKG_MODAL_FIELD_DEFS[tab].map(([k, label]) => _pkgColFilterBtnHtml(tab, k, label)).join('') + _pkgModalCalBtnHtml(tab);
+            // "미구성" 탭에만 미구성/제품종류/단품명칭 3단 토글 버튼을 끼워 넣는다(요청,
+            // 2026-12-15) — 건명/제품코드/제품구분 필터 버튼 바로 뒤, 달력 버튼 앞.
+            const extra = tab === 'missing' ? _pkgMissingSpecToggleBtnHtml() : '';
+            return PKG_MODAL_FIELD_DEFS[tab].map(([k, label]) => _pkgColFilterBtnHtml(tab, k, label)).join('') + extra + _pkgModalCalBtnHtml(tab);
         }
         // 메인 제품검색 표 헤더(요청, 2026-11-13) — 건명/제품코드/납기일/포장일/상차일,
         // 이 5칸은 각자 독립된 <th>라서(한 줄로 안 몰려있음) _pkgModalFieldBtnsHtml처럼
