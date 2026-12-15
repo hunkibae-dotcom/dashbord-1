@@ -11996,7 +11996,7 @@
                 // 고른 값이 있으면(draft) 그걸 우선 보여주고, 없으면 서버에 저장된 값을 보여준다.
                 const curSelVal = draft ? draft.selVal : (isCustomType ? '__custom__' : (spec.productType || ''));
                 const curCustomVal = draft ? (draft.selVal === '__custom__' ? draft.productType : '') : (isCustomType ? spec.productType : '');
-                const curHeightVal = draft ? draft.boxHeight : (spec.boxHeight || '');
+                const curNameVal = draft ? (draft.itemName || '') : (spec.itemName || '');
                 return `<div style="border-bottom:1px solid #f1f5f9;${staged ? 'background:#f0f9ff;' : ''}">
                     <div style="display:flex;align-items:center;gap:10px;padding:9px 8px;cursor:pointer;" onclick="_pkgMissingSpecToggle('${_jsAttr(it.code)}')">
                         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
@@ -12007,22 +12007,25 @@
                             <div style="font-size:11.5px;color:#64748b;display:flex;gap:9px;flex-wrap:wrap;align-items:center;">
                                 ${it.country ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef3c7;color:#b45309;">${it.country}</span>` : ''}
                                 ${!spec.productType ? '<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef2f2;color:#dc2626;">제품종류 없음</span>' : `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#eff6ff;color:#2563eb;">${spec.productType}</span>`}
-                                ${staged ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#0284c7;color:#fff;"><i class="fa-solid fa-check"></i> 적용 대기: ${_jsAttr(draft.productType || '')}${draft.boxHeight ? ' / 높이 ' + _jsAttr(draft.boxHeight) : ''}</span>` : ''}
+                                ${!spec.itemName ? '<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#fef2f2;color:#dc2626;">단품명칭 없음</span>' : ''}
+                                ${staged ? `<span style="font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:6px;background:#0284c7;color:#fff;"><i class="fa-solid fa-check"></i> 적용 대기: ${_jsAttr(draft.productType || '')}${draft.itemName ? ' / 명칭 ' + _jsAttr(draft.itemName) : ''}</span>` : ''}
                             </div>
                         </div>
                         <button type="button" onclick="event.stopPropagation();_pkgMissingSpecDismiss('${_jsAttr(it.code)}')" title="목록에서만 치우기(시트는 그대로 둠)" style="width:22px;height:22px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fa-solid fa-xmark" style="font-size:10px;"></i></button>
                         <i class="fa-solid fa-chevron-${editing ? 'up' : 'down'}" style="font-size:11px;color:#94a3b8;flex-shrink:0;"></i>
                     </div>
-                    ${editing ? `<div style="padding:4px 8px 12px;display:flex;flex-direction:column;gap:8px;background:#f8fafc;">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <select id="${rowId}_sel" onchange="_pkgMissingSpecSelChange('${_jsAttr(it.code)}', this.value)" style="flex:1;min-width:0;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
+                    ${editing ? `<div style="padding:4px 8px 12px;display:flex;gap:8px;background:#f8fafc;">
+                        <div style="flex:1;min-width:0;">
+                            <input type="text" id="${rowId}_name" placeholder="단품명칭" value="${_jsAttr(curNameVal)}" oninput="_pkgMissingSpecStage('${_jsAttr(it.code)}')" style="width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
+                        </div>
+                        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+                            <select id="${rowId}_sel" onchange="_pkgMissingSpecSelChange('${_jsAttr(it.code)}', this.value)" style="width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
                                 <option value="">제품종류 선택</option>
                                 ${PKG_PRODUCT_TYPES.map(t => `<option value="${t}" ${curSelVal === t ? 'selected' : ''}>${t}</option>`).join('')}
                                 <option value="__custom__" ${curSelVal === '__custom__' ? 'selected' : ''}>직접입력</option>
                             </select>
-                            <input type="text" id="${rowId}_custom" placeholder="제품 종류 직접 입력" value="${_jsAttr(curCustomVal)}" oninput="_pkgMissingSpecStage('${_jsAttr(it.code)}')" class="${curSelVal === '__custom__' ? '' : 'hidden'}" style="flex:1;min-width:0;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
+                            <input type="text" id="${rowId}_custom" placeholder="제품 종류 직접 입력" value="${_jsAttr(curCustomVal)}" oninput="_pkgMissingSpecStage('${_jsAttr(it.code)}')" class="${curSelVal === '__custom__' ? '' : 'hidden'}" style="width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
                         </div>
-                        <input type="text" id="${rowId}_height" placeholder="PE폼 높이" value="${_jsAttr(curHeightVal)}" oninput="_pkgMissingSpecStage('${_jsAttr(it.code)}')" style="border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;font-size:12.5px;">
                     </div>` : ''}
                 </div>`;
             }).join('');
