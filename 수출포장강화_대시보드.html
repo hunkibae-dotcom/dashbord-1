@@ -3759,6 +3759,13 @@
             const t = spec && spec.productType ? spec.productType.toString().trim() : '';
             return t || '미지정';
         }
+        // 단품명칭(요청, 2026-12-15) — 제품종류와 같은 자리(상세스펙 시트, 코드 기준)에서
+        // 조회한다. 제품검색 표/상세스펙 패널 양쪽에서 같이 쓴다.
+        function _pkgItemName(item) {
+            const code = (item && item.code || '').toString().trim().toUpperCase();
+            const spec = _pkgServerSpecMap[code];
+            return spec && spec.itemName ? spec.itemName.toString().trim() : '';
+        }
         // 지금 표에 실제로 보이는 품목들(state.data+실재고)을 기준으로 종류 목록을 만든다 —
         // PKG_PRODUCT_TYPES 순서를 우선하고, 거기 없는 값(직접입력으로 적어둔 값)은 뒤에
         // 가나다순으로, "미지정"은 맨 끝에 둔다.
