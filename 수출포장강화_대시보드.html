@@ -13036,7 +13036,11 @@
                     (colorVal == null ? '' : colorVal.toString()).trim(),
                     (qtyVal == null ? '' : qtyVal.toString()).trim(),
                     (roundVal == null ? '' : roundVal.toString()).trim(),
-                    _pkgDateStr(dueVal)
+                    _pkgDateStr(dueVal),
+                    // 단품명칭(선택) — 상세스펙 자동 채우기용(요청, 2026-12-15). 지금까지는
+                    // 철물류 제외 판정에만 쓰고 버렸는데, 이제 같이 넘겨서 서버가 상세스펙
+                    // E열을 자동으로 채운다(_pkgBackfillItemName 참고).
+                    (nameVal == null ? '' : nameVal.toString()).trim()
                 ]);
             }
             return rows;
