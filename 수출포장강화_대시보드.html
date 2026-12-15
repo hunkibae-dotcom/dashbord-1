@@ -4444,12 +4444,12 @@
             let ov = {};
             try { ov = JSON.parse(localStorage.getItem('pkgSpecOverride_' + code) || '{}'); } catch (e) {}
             const serverEntry = _pkgServerSpecMap[(code || '').toString().trim().toUpperCase()];
-            if (serverEntry && (serverEntry.productType || serverEntry.boxHeight)) {
-                ov = { productType: serverEntry.productType || '', boxHeight: serverEntry.boxHeight || '' };
+            if (serverEntry && (serverEntry.productType || serverEntry.itemName)) {
+                ov = { productType: serverEntry.productType || '', itemName: serverEntry.itemName || '' };
             }
             const sel = document.getElementById('pkgProductTypeSelect');
             const custom = document.getElementById('pkgProductTypeCustom');
-            const boxH = document.getElementById('pkgBoxHeight');
+            const nameEl = document.getElementById('pkgItemName');
             const type = ov.productType || '';
             if (type && PKG_PRODUCT_TYPES.includes(type)) {
                 sel.value = type;
@@ -4460,7 +4460,7 @@
                 sel.value = '__custom__';
                 custom.value = type;
             }
-            boxH.value = ov.boxHeight || '';
+            nameEl.value = ov.itemName || '';
             _pkgSyncProductTypeVisibility();
         }
         // 직접입력 모드일 땐 드롭다운 대신 입력칸+연필(변경)버튼을 "같은 한 줄"에 보여준다
