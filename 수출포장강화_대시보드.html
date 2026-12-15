@@ -11511,6 +11511,10 @@
                 items.forEach(d => _pkgChangeTags(d).forEach(t => { const label = PKG_TAG_LABELS[t] || t; if (label) set.add(label); }));
                 return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
             }
+            if (field === 'cat' || field === 'productType') {
+                items.forEach(d => set.add(field === 'cat' ? _pkgItemProductCat(d) : _pkgItemProductType(d)));
+                return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
+            }
             items.forEach(d => { const v = (d[field] || '').toString().trim(); if (v) set.add(v); });
             return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
         }
