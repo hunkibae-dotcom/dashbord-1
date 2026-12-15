@@ -11342,9 +11342,12 @@
             const st = _pkgMissingSpecKindFilter;
             const label = st === 'type' ? '제품종류' : (st === 'name' ? '단품명칭' : '미구성');
             const active = !!st;
+            // 왼쪽 3개 필터버튼(건명/제품코드/제품구분)과 붙어보여 미관상 안좋다는
+            // 지적(요청, 2026-12-15)으로 margin-left를 줘서 오른쪽으로 떨어뜨렸다 —
+            // 뒤따르는 날짜버튼도 같이 밀려나 함께 오른쪽으로 이동한다.
             const style = active
-                ? 'border:none;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:800;cursor:pointer;background:#0284c7;color:#fff;'
-                : 'border:1px solid #e2e8f0;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:700;cursor:pointer;background:#f8fafc;color:#64748b;';
+                ? 'margin-left:16px;border:none;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:800;cursor:pointer;background:#0284c7;color:#fff;'
+                : 'margin-left:16px;border:1px solid #e2e8f0;border-radius:16px;padding:3px 10px;font-size:10.5px;font-weight:700;cursor:pointer;background:#f8fafc;color:#64748b;';
             return `<button type="button" onclick="_pkgMissingSpecToggleKindFilter()" title="누를 때마다 제품종류만 → 단품명칭만 → 전체 순으로 좁혀 봅니다" style="${style}">${label}</button>`;
         }
         function _pkgMissingSpecList() {
