@@ -5505,21 +5505,27 @@
                     badgeStyle = 'background:#fce7f3;color:#be185d;font-weight:700;';
                 }
 
+                // 칼럼정리(요청, 2026-12-15) — 구분/단품명칭/제품종류 추가, 강화(BOX)/
+                // 출고(BOX) 제거, 상차일·재포장일 순서를 납기일 바로 뒤로 재배치.
+                const _rowCat = _pkgItemProductCat(item);
+                const _rowPtype = _pkgItemProductType(item);
+                const _rowName = _pkgItemName(item);
                 tr.innerHTML = `
                     <td style="padding:10px 12px;text-align:center;color:#94a3b8;font-size:12px;font-weight:500;">${_rowIdx + 1}</td>
+                    <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:12.5px;">${_rowCat}</td>
                     <td style="padding:10px 12px;text-align:left;color:#1e293b;font-size:13px;font-weight:600;">
                         <span style="cursor:pointer;" title="클릭하여 복사" onclick="event.stopPropagation();copyCellText('${_jsAttr(item.round)}', event)">${item.round}</span>
                     </td>
                     <td style="padding:10px 12px;text-align:left;">
                         <span style="color:#0284c7;font-size:13px;font-weight:600;cursor:pointer;transition:color .12s;" title="클릭하여 복사" onmouseenter="this.style.color='#38bdf8'" onmouseleave="this.style.color='#0284c7'" onclick="event.stopPropagation();copyCellText('${_jsAttr(item.code)}', event)">${item.code}</span>
                     </td>
+                    <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:12.5px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${_jsAttr(_rowName)}">${_rowName || '—'}</td>
                     <td style="padding:10px 12px;text-align:center;font-size:13px;color:${item.color && item.color !== '-' ? '#ea580c' : '#94a3b8'};">${item.color && item.color !== '-' ? item.color : '—'}</td>
                     <td style="padding:10px 12px;text-align:center;color:#1e293b;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${item.qty.toLocaleString()}</td>
+                    <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:12.5px;">${_rowPtype}</td>
                     <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:13px;">${(item.dueDateDisp || shortDate(item.dueDate))}</td>
-                    <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:13px;">${item.regDateDisp || normalizeDate(item.regDate)}</td>
                     <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:13px;">${(item.dateDisp || shortDate(item.date))}</td>
-                    <td style="padding:10px 8px;text-align:center;color:#dc2626;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${item.strengthenedQty.toLocaleString()}</td>
-                    <td style="padding:10px 8px;text-align:center;color:#0284c7;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;">${item.shippedQty.toLocaleString()}</td>
+                    <td style="padding:10px 12px;text-align:left;color:#64748b;font-size:13px;">${item.regDateDisp || normalizeDate(item.regDate)}</td>
                     <td style="padding:10px 8px;text-align:center;color:#94a3b8;font-size:12.5px;font-variant-numeric:tabular-nums;">${_cbm}</td>
                     <td style="padding:10px 8px;text-align:center;"${_isShipped ? '' : ` class="pkg-qedit-td" title="클릭하여 적재번호 바로 수정" onclick="event.stopPropagation();_pkgOpenQuickEditPallet('${_pkgKey}', this, event)"`}>${_palletCellHtml}</td>
                     <td style="padding:10px 16px;text-align:center;" class="pkg-qedit-td" title="클릭하여 상태 바로 수정" onclick="event.stopPropagation();_pkgOpenQuickEditStatus('${_pkgKey}', this, event)"><span style="padding:3px 9px;border-radius:6px;font-size:12px;${badgeStyle};white-space:nowrap;">${item.statusLabel || item.status}</span></td>`;
