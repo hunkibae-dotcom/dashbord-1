@@ -10857,13 +10857,14 @@
         // 쪽 복사는 헤더 없이 값만 복사되길 원해서(바로 위 QC 수정 참고) 서로 다르게
         // 간다 — 포장강화만 이 헤더 행을 맨 위에 붙인다.
         const PKG_BULK_COPY_HEADERS = ['제품구분', '건명', '제품코드', '색상', '수량'];
+        // 일괄수정창의 "복사" 버튼도 아래 일반 선택 복사와 완전히 같은 경로(진짜 'copy'
+        // 이벤트 + 동기 clipboardData)를 타게 한다(요청, 2026-12-16: "일괄 수정창의
+        // 복사기능도 일반 선택 복사처럼 바꿔줘"). 포장강화는 모달을 열어도 _pkgSelectedKeys가
+        // 비워지지 않아(품질검사와 달리) 아래 공용 리스너가 그대로 재사용된다.
         function _pkgBulkCopySelected(e) {
+            if (e) { e.stopPropagation(); e.preventDefault(); }
             if (!_pkgBulkItems.length) return;
-            const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const headerRow = '<tr>' + PKG_BULK_COPY_HEADERS.map(v => '<th>' + esc(v) + '</th>').join('') + '</tr>';
-            const htmlRows = headerRow + _pkgBulkItems.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
-            const plainText = PKG_BULK_COPY_HEADERS.join('\t') + '\n' + _pkgBulkItems.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
-            _pkgCopyRowsAsTable(htmlRows, plainText, e, _pkgBulkItems.length + '건 복사됨 (제품구분/건명/제품코드/색상/수량, 표에 붙여넣기 가능)');
+            document.execCommand('copy');
         }
         // 제품검색 표에서 선택(단일/다중)만 해두고 Ctrl+C를 누르면, 일괄수정 모달을
         // 안 열어도 그 모달의 "복사"와 똑같이 복사되게 한다(요청, 2026-12-15).
