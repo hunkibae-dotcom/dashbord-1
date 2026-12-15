@@ -10884,8 +10884,9 @@
             }).filter(Boolean);
             if (!items.length) return;
             const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const htmlRows = items.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
-            const plainText = items.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
+            const headerRow = '<tr>' + PKG_BULK_COPY_HEADERS.map(v => '<th>' + esc(v) + '</th>').join('') + '</tr>';
+            const htmlRows = headerRow + items.map(it => '<tr>' + _pkgBulkRowFields(it).map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('');
+            const plainText = PKG_BULK_COPY_HEADERS.join('\t') + '\n' + items.map(it => _pkgBulkRowFields(it).join('\t')).join('\n');
             e.preventDefault();
             e.clipboardData.setData('text/plain', plainText);
             e.clipboardData.setData('text/html', '<table>' + htmlRows + '</table>');
