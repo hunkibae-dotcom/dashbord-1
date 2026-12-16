@@ -14008,48 +14008,75 @@
         }
         function pkgLabelBackToStep1() {
             _pkgLabelState.kind = null;
+            _pkgLabelState.region = null;
             _pkgLabelState.shipType = null;
             _pkgLabelShowStep('pkgLabelStep1');
         }
+        // 북미/베트남별 담당자 목록(요청, 2026-12-16: "북미 수출건의 담당자 성함은
+        // 이정륜님, 김효진님이고 베트남 수출건은... 최필재님만 넣으면 되고"). key는
+        // 그대로 서버의 labelType 값으로 쓰인다(기존 kim/choi를 재사용 + 이정륜은 'yi'
+        // 신규 추가).
+        const PKG_LABEL_PERSONS = {
+            na: [{ key: 'yi', label: '이정륜님' }, { key: 'kim', label: '김효진님' }],
+            vn: [{ key: 'choi', label: '최필재님' }]
+        };
+        function _pkgRenderLabelPersonBtns() {
+            const list = PKG_LABEL_PERSONS[_pkgLabelState.region] || [];
+            document.getElementById('pkgLabelPersonBtns').innerHTML = list.map(function (p) {
+                const on = _pkgLabelState.shipType === p.key;
+                return '<button type="button" onclick="_pkgLabelSelectPerson(\'' + p.key + '\')" style="padding:12px 14px;border:1.5px solid ' +
+                    (on ? '#0284c7' : '#e2e8f0') + ';border-radius:10px;background:' + (on ? 'rgba(2,132,199,.08)' : '#fff') +
+                    ';color:' + (on ? '#0284c7' : '#1e293b') + ';font-weight:700;font-size:14px;cursor:pointer;text-align:left;">' + p.label + '</button>';
+            }).join('');
+        }
+        function _pkgLabelSelectPerson(key) {
+            _pkgLabelState.shipType = key;
+            _pkgRenderLabelPersonBtns();
+        }
         function pkgLabelChooseShipType(type) {
-            _pkgLabelState.shipType = type;
-            if (type === 'prep') {
-                _pkgLabelShowStep('pkgLabelStepPrep');
+            if (type === 'yangji') {
+                _pkgLabelState.region = null;
+                _pkgLabelState.shipType = 'yangji';
+                _pkgLabelState.isPrep = false;
+                _pkgLabelState.zoneName = '';
+                _pkgSetLabelPalletTitle('양지입고 인식표 — 적재번호를 입력하세요.');
+                _pkgLabelShowStep('pkgLabelStepPallet');
                 return;
             }
-            const labelMap = { kim: '김효진님', choi: '최필재님', yangji: '양지출고' };
-            _pkgSetLabelPalletTitle((labelMap[type] || '') + ' 인식표 — 적재번호를 입력하세요.');
-            // 김효진님/최필재님 출고용은 라벨에 실제로 찍히는 큰 글자가 적재번호(조회용
-            // 내부 번호)가 아니라 구역이름(예: B-20)이어야 한다 — 둘은 서로 다른 값이라
-            // 별도 입력칸을 받는다. 그 외(사전조립/양지출고)는 기존과 동일.
-            const zoneWrap = document.getElementById('pkgLabelZoneInputWrap');
-            zoneWrap.style.display = (type === 'kim' || type === 'choi') ? '' : 'none';
-            // 제일 많이 쓰는 구역이 B-20이라, 매번 다시 입력하지 않도록 기본값으로
-            // 미리 채워둔다(요청, 2026-11-24) — 다른 구역이면 그대로 지우고 입력.
-            document.getElementById('pkgLabelZoneInput').value = 'B-20';
-            _pkgLabelShowStep('pkgLabelStepPallet');
+            // 북미/베트남 — 구역이름+성함선택+사전조립 체크를 한 화면에서 받는다(요청,
+            // 2026-12-16). 제일 많이 쓰는 구역이 B-20이라 기본값으로 미리 채워둔다
+            // (요청, 2026-11-24 — 다른 구역이면 그대로 지우고 입력).
+            _pkgLabelState.region = type; // 'na' | 'vn'
+            _pkgLabelState.shipType = null;
+            document.getElementById('pkgLabelPersonZone').value = _pkgLabelState.zoneName || 'B-20';
+            document.getElementById('pkgLabelPersonPrepChk').checked = _pkgLabelState.isPrep;
+            document.getElementById('pkgLabelPersonFeedback').textContent = '';
+            _pkgRenderLabelPersonBtns();
+            _pkgLabelShowStep('pkgLabelStepPerson');
         }
         function pkgLabelBackToShipType() {
             _pkgLabelShowStep('pkgLabelStepShipType');
         }
-        function pkgLabelSubmitPrep() {
-            const round = document.getElementById('pkgLabelPrepRound').value.trim();
-            const name = document.getElementById('pkgLabelPrepName').value.trim();
-            const fb = document.getElementById('pkgLabelPrepFeedback');
-            if (!round || !name) { fb.textContent = '건명과 성함을 모두 입력해주세요.'; return; }
+        function pkgLabelSubmitPerson() {
+            const zone = document.getElementById('pkgLabelPersonZone').value.trim();
+            const fb = document.getElementById('pkgLabelPersonFeedback');
+            if (!zone) { fb.textContent = '구역이름을 입력해주세요. (예: B-20)'; return; }
+            if (!_pkgLabelState.shipType) { fb.textContent = '담당자 성함을 선택해주세요.'; return; }
             fb.textContent = '';
-            _pkgLabelState.customRound = round;
-            _pkgLabelState.customName = name;
-            _pkgSetLabelPalletTitle('사전조립 인식표 — 적재번호를 입력하세요.');
+            _pkgLabelState.zoneName = zone;
+            _pkgLabelState.isPrep = document.getElementById('pkgLabelPersonPrepChk').checked;
+            const person = (PKG_LABEL_PERSONS[_pkgLabelState.region] || []).find(function (p) { return p.key === _pkgLabelState.shipType; });
+            const titleLabel = (person ? person.label : '') + (_pkgLabelState.isPrep ? ' · 사전조립' : '');
+            _pkgSetLabelPalletTitle(titleLabel + ' 인식표 — 적재번호를 입력하세요.');
             _pkgLabelShowStep('pkgLabelStepPallet');
         }
         function pkgLabelBackFromPallet() {
             if (_pkgLabelState.kind === 'stock') {
                 _pkgLabelShowStep('pkgLabelStep1');
-            } else if (_pkgLabelState.shipType === 'prep') {
-                _pkgLabelShowStep('pkgLabelStepPrep');
-            } else {
+            } else if (_pkgLabelState.shipType === 'yangji') {
                 _pkgLabelShowStep('pkgLabelStepShipType');
+            } else {
+                _pkgLabelShowStep('pkgLabelStepPerson');
             }
         }
         // 구글시트 메뉴의 showLabelInput()과 동일한 규칙: 숫자만 입력하면 자동으로
