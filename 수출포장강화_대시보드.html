@@ -14586,8 +14586,8 @@
             } else {
                 const body = {
                     action: 'pkgPrintShipLabelSelected', palletNumber: palletNumber,
-                    labelType: _pkgLabelState.shipType, customRound: _pkgLabelState.customRound,
-                    customName: _pkgLabelState.customName, items: items, zoneName: zoneName
+                    labelType: _pkgLabelState.shipType, isPrep: _pkgLabelState.isPrep,
+                    items: items, zoneName: zoneName
                 };
                 const res = await fetch(_pkgGasUrl(), {
                     method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(60000)
@@ -14603,9 +14603,7 @@
         // PDF가 한 장씩(여러 장) 다운로드된다.
         async function pkgLabelSubmitPallet() {
             const fb = document.getElementById('pkgLabelPalletFeedback');
-            const needsZone = (_pkgLabelState.shipType === 'kim' || _pkgLabelState.shipType === 'choi');
-            const zoneName = needsZone ? document.getElementById('pkgLabelZoneInput').value.trim() : '';
-            if (needsZone && !zoneName) { fb.textContent = '구역이름을 입력해주세요. (예: B-20)'; return; }
+            const zoneName = _pkgLabelState.shipType === 'yangji' ? '' : _pkgLabelState.zoneName;
 
             // 적재번호는 이제 "목록에서 선택" 드롭다운(검색/체크 + 적용) 하나로만 받는다
             // (요청, 2026-11-06 레이아웃 변경) — 드롭다운을 열어 검색어만 입력하고
