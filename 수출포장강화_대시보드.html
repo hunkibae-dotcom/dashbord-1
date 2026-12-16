@@ -20171,32 +20171,40 @@ async function peExportOrderXlsx(ordNo, meta, items) {
             </div>
         </div>
 
-        <!-- 2단계(출고용): 4종류 선택 -->
+        <!-- 2단계(출고용): 3종류 선택(요청, 2026-12-16: "북미 수출건, 베트남 수출건,
+             양지입고로 바꾸고") -->
         <div id="pkgLabelStepShipType" style="display:none;margin-top:18px;">
             <div style="font-size:13px;color:#64748b;margin-bottom:14px;">출고용 인식표 종류를 선택하세요.</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
-                <button onclick="pkgLabelChooseShipType('kim')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">김효진님</button>
-                <button onclick="pkgLabelChooseShipType('choi')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">최필재님</button>
-                <button onclick="pkgLabelChooseShipType('prep')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">사전조립</button>
-                <button onclick="pkgLabelChooseShipType('yangji')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">양지출고</button>
+                <button onclick="pkgLabelChooseShipType('na')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">북미 수출건</button>
+                <button onclick="pkgLabelChooseShipType('vn')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">베트남 수출건</button>
+                <button onclick="pkgLabelChooseShipType('yangji')" style="padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;color:#1e293b;font-weight:600;font-size:14px;cursor:pointer;text-align:left;">양지입고</button>
             </div>
             <div style="margin-top:14px;">
                 <button onclick="pkgLabelBackToStep1()" style="background:none;border:none;color:#94a3b8;font-size:12.5px;cursor:pointer;text-decoration:underline;padding:0;">‹ 이전</button>
             </div>
         </div>
 
-        <!-- 2-1단계(사전조립 전용): 건명 + 성함 입력 -->
-        <div id="pkgLabelStepPrep" style="display:none;margin-top:18px;">
-            <div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.04em;margin-bottom:8px;">건명</div>
-            <input id="pkgLabelPrepRound" type="text" placeholder="예: FAM-110"
-                style="width:100%;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:14px;color:#1e293b;outline:none;box-sizing:border-box;margin-bottom:14px;">
-            <div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.04em;margin-bottom:8px;">성함</div>
-            <input id="pkgLabelPrepName" type="text" placeholder="예: 홍길동"
-                style="width:100%;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:14px;color:#1e293b;outline:none;box-sizing:border-box;">
-            <div id="pkgLabelPrepFeedback" style="font-size:12px;color:#ef4444;font-weight:600;min-height:16px;margin-top:8px;"></div>
+        <!-- 2-1단계(북미/베트남 전용): 구역이름 + 성함선택 + 사전조립 체크박스(요청,
+             2026-12-16: "상단에는 구역이름(기존과 동일하게) 그밑에는 성함선택 그밑에는
+             사전조립 유무 체크박스"). 구역이름은 사전조립 여부와 무관하게 항상 라벨 맨
+             위 큰 글자로 찍히고, 사전조립을 체크하면 그 글자와 성함 문구 사이에
+             "사전조립" 줄이 추가로 들어간다(구역이름/사전조립/성함 각 줄의 색상은
+             "인식표(출고)" 시트 템플릿에 이미 서로 다르게 지정돼 있어 그대로 적용됨 —
+             _pkgWriteLabelTitleArea가 줄 순서만 맞춰 넣어주면 됨). -->
+        <div id="pkgLabelStepPerson" style="display:none;margin-top:18px;">
+            <div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.04em;margin-bottom:8px;">구역이름 (라벨에 큰 글자로 찍힙니다)</div>
+            <input id="pkgLabelPersonZone" type="text" placeholder="예: B-20"
+                style="width:100%;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:14px;color:#1e293b;outline:none;box-sizing:border-box;margin-bottom:16px;">
+            <div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.04em;margin-bottom:8px;">담당자 성함</div>
+            <div id="pkgLabelPersonBtns" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer;">
+                <input type="checkbox" id="pkgLabelPersonPrepChk" style="width:16px;height:16px;cursor:pointer;"> 사전조립
+            </label>
+            <div id="pkgLabelPersonFeedback" style="font-size:12px;color:#ef4444;font-weight:600;min-height:16px;margin-top:8px;"></div>
             <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
                 <button onclick="pkgLabelBackToShipType()" style="padding:9px 18px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:13.5px;font-weight:600;cursor:pointer;">이전</button>
-                <button onclick="pkgLabelSubmitPrep()" style="padding:9px 18px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">다음</button>
+                <button onclick="pkgLabelSubmitPerson()" style="padding:9px 18px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">다음</button>
             </div>
         </div>
 
