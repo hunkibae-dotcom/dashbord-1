@@ -2235,6 +2235,27 @@
         // "실제 웹대시보드의 PE폼"(이 대시보드 안의 PE폼 탭)을 가리켜야 하므로 다시
         // ?openPeFoam=1 경유를 살린다.
         _pkgAutoOpenView('openPeFoam', 'openPkgPeFoamView');
+        // 앱(shell.html)의 "파렛트 현황" INFORM 카드에서 파렛트/품목을 눌렀을 때(요청,
+        // 2026-12-17: "클릭해도 조회안되는데") — PC 웹의 filterByPallet/filterByCode를
+        // 값까지 넘겨 그대로 재사용한다. _pkgAutoOpenView는 "=1" 고정값만 받으므로,
+        // 실제 값(적재번호/코드)을 받는 전용 버전을 따로 둔다.
+        function _pkgAutoOpenFilterValue(paramName, applyFnName) {
+            const val = new URLSearchParams(location.search).get(paramName);
+            if (!val) return;
+            let tries = 0;
+            const timer = setInterval(() => {
+                tries++;
+                const fn = window[applyFnName];
+                const dataReady = state.data && state.data.length;
+                if ((dataReady && typeof fn === 'function') || tries > 60) {
+                    clearInterval(timer);
+                    if (typeof fn === 'function') fn(val);
+                    else console.error('[pkgAutoOpen] ' + applyFnName + ' 함수가 끝내 정의되지 않았습니다.');
+                }
+            }, 150);
+        }
+        _pkgAutoOpenFilterValue('filterPallet', 'filterByPallet');
+        _pkgAutoOpenFilterValue('filterCode', 'filterByCode');
 
         window.addEventListener('DOMContentLoaded', () => {
             // 포장강화 앱(shell.html)의 "포장" 탭이 이 대시보드를 iframe으로 띄울 때는
@@ -10128,7 +10149,12 @@
             if (!_palletEditActiveKey) return;
             const item = window._palletEditMap[_palletEditActiveKey];
             if (!item) return;
-            const newVal = document.getElementById('palletEditInput').value.trim();
+            // 숫자만 입력하면 "적재 N" 형식으로 맞춘다(요청, 2026-12-17 — "파렛트 현황
+            // 안맞는거같다": 같은 파렛트가 "1"/"적재 1"처럼 다른 문자열로 저장되면 INFORM
+            // "파렛트 현황" 카드가 같은 파렛트를 두 개로 잘못 센다). 서버(updatePallet
+            // 액션)도 같은 규칙으로 한 번 더 맞춰주지만, 저장 직후 로컬 즉시 반영 화면도
+            // 정규화된 값으로 보이게 여기서도 미리 적용한다.
+            const newVal = _pkgNormalizePalletNumber(document.getElementById('palletEditInput').value.trim());
             const st = document.getElementById('palletEditStatus');
             if (!newVal) {
                 st.textContent = '값을 입력해주세요.';
@@ -10817,6 +10843,20 @@
         let _pkgBulkStatus = '';
         let _pkgBulkStatusOpenGroup = null; // 사람이 직접 펼친 그룹(선택값이 없을 때만 씀)
         let _pkgBulkItems = []; // [{key, code, round, color, qty}]
+        // 상차 준비완료 일괄 적용 — null=변경 안 함, true=완료로 변경, false=미완료로 변경
+        let _pkgBulkShipReady = null;
+        function _pkgSetBulkShipReady(v) {
+            _pkgBulkShipReady = v;
+            const defs = [['pkgBulkShipReadyBtnNone', null], ['pkgBulkShipReadyBtnTrue', true], ['pkgBulkShipReadyBtnFalse', false]];
+            defs.forEach(([id, val]) => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                const active = _pkgBulkShipReady === val;
+                btn.style.background = active ? '#16a34a' : 'transparent';
+                btn.style.color = active ? '#fff' : '#64748b';
+                btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,.08)' : 'none';
+            });
+        }
 
         // 색상이 없는 품목은 화면 표시상 '-'로 저장돼 있는데(실제 시트 값은 빈 칸),
         // 그대로 백엔드로 보내면 "색상=-"로 정확매칭을 시도해 빈 칸 행과 어긋난다 —
@@ -10895,7 +10935,7 @@
             });
             document.getElementById('pkgBulkPallet').value = '';
             document.getElementById('pkgBulkPeType').value = '';
-            document.getElementById('pkgBulkShipReadyChk').checked = false;
+            _pkgSetBulkShipReady(null);
             document.getElementById('pkgBulkFeedback').textContent = '';
             // 수주건명 변경 칸도 지난번 입력이 남아있지 않게 매번 닫힌 채로 리셋(요청, 2026-12-04).
             document.getElementById('pkgBulkRoundInput').value = '';
@@ -12417,9 +12457,9 @@
             if (_pkgBulkStatus === '포장완료' && !regDate) regDate = normalizeDate(new Date());
             const palletRaw = (document.getElementById('pkgBulkPallet').value || '').trim();
             const peTypeRaw = (document.getElementById('pkgBulkPeType').value || '').trim();
-            const shipReadyChecked = document.getElementById('pkgBulkShipReadyChk').checked;
+            const shipReadyChange = _pkgBulkShipReady; // null=변경 안 함, true/false=일괄 적용
             const newRoundRaw = (document.getElementById('pkgBulkRoundInput').value || '').trim();
-            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && !shipReadyChecked && !newRoundRaw) {
+            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && shipReadyChange === null && !newRoundRaw) {
                 fb.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명 중 하나는 바꿔야 합니다.'; fb.style.color = '#dc2626';
                 return;
             }
@@ -12502,13 +12542,15 @@
                     _pkgBulkPatchLocal(it => { it.regDate = regDate; it.regDateRaw = regDate; });
                 }
 
-                // 상차 준비완료 일괄 체크(요청, 2026-10-28) — 상태변경으로 "수출 현황"
-                // 행이 지워지기 전에 먼저 반영한다. 품목마다 기존 비고 내용은 그대로
-                // 두고 "상차 준비완료" 문구만 추가한다(_pkgNoteWithShipReady).
-                if (shipReadyChecked) {
+                // 상차 준비완료 일괄 변경(요청, 2026-10-28; 미완료로 되돌리는 것도
+                // 일괄 가능하게 3단 버튼으로 확장 — 요청, 2026-12-17). 상태변경으로
+                // "수출 현황" 행이 지워지기 전에 먼저 반영한다. 품목마다 기존 비고
+                // 내용은 그대로 두고 "상차 준비완료" 문구만 추가/제거한다
+                // (_pkgNoteWithShipReady).
+                if (shipReadyChange !== null) {
                     const noteItems = _pkgBulkItems.map(it => {
                         const rowItem = (window._pkgRowMap && window._pkgRowMap[it.key]) || {};
-                        return { code: it.code, round: it.round, color: it.color, note: _pkgNoteWithShipReady((rowItem.note || '').toString().trim(), true) };
+                        return { code: it.code, round: it.round, color: it.color, note: _pkgNoteWithShipReady((rowItem.note || '').toString().trim(), shipReadyChange) };
                     });
                     const res = await fetch(gasUrl, {
                         method: 'POST',
@@ -19821,13 +19863,19 @@ async function peExportOrderXlsx(ordNo, meta, items) {
             </div>
         </div>
 
-        <!-- 상차 준비완료 일괄 적용(요청, 2026-10-28) — 체크하고 적용하면 선택된 품목
-             전부의 비고란에 "상차 준비완료"가 각자 기존 내용을 보존한 채 추가된다.
-             헤더에 있던 걸 적재번호/PE폼유형 아래 박스로 옮겼다(요청, 2026-11-04). -->
+        <!-- 상차 준비완료 일괄 적용(요청, 2026-10-28) — 적용하면 선택된 품목 전부의
+             비고란에 "상차 준비완료"가 각자 기존 내용을 보존한 채 추가/제거된다.
+             헤더에 있던 걸 적재번호/PE폼유형 아래 박스로 옮겼다(요청, 2026-11-04).
+             체크박스(완료 적용만 가능) 대신 변경 안 함/완료로 변경/미완료로 변경 3단
+             버튼으로 바꿨다(요청, 2026-12-17: "완료적용밖에안되는거같아" — 미완료로
+             되돌리는 것도 일괄로 가능해야 함). -->
         <div style="margin-bottom:10px;background:rgba(22,163,74,.08);border:1.5px solid rgba(22,163,74,.25);border-radius:10px;padding:12px 14px;">
-            <label title="선택한 품목 전체에 '상차 준비완료' 적용" style="display:flex;align-items:center;gap:8px;color:#16a34a;font-size:13px;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="pkgBulkShipReadyChk" style="width:15px;height:15px;accent-color:#16a34a;cursor:pointer;margin:0;flex-shrink:0;"> 상차 준비완료로 일괄 적용
-            </label>
+            <div style="font-size:12px;font-weight:700;color:#16a34a;letter-spacing:.02em;margin-bottom:8px;">상차 준비완료 일괄 적용</div>
+            <div style="display:flex;gap:4px;background:#fff;border-radius:8px;padding:3px;">
+                <button type="button" id="pkgBulkShipReadyBtnNone" onclick="_pkgSetBulkShipReady(null)" style="flex:1;border:none;border-radius:6px;padding:7px 4px;font-size:12.5px;font-weight:700;cursor:pointer;background:#16a34a;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);">변경 안 함</button>
+                <button type="button" id="pkgBulkShipReadyBtnTrue" onclick="_pkgSetBulkShipReady(true)" style="flex:1;border:none;border-radius:6px;padding:7px 4px;font-size:12.5px;font-weight:700;cursor:pointer;background:transparent;color:#64748b;">완료로 변경</button>
+                <button type="button" id="pkgBulkShipReadyBtnFalse" onclick="_pkgSetBulkShipReady(false)" style="flex:1;border:none;border-radius:6px;padding:7px 4px;font-size:12.5px;font-weight:700;cursor:pointer;background:transparent;color:#64748b;">미완료로 변경</button>
+            </div>
         </div>
 
         <div id="pkgBulkFeedback" style="font-size:12.5px;font-weight:700;text-align:center;min-height:16px;margin:12px 0;"></div>
