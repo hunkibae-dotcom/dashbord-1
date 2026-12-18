@@ -146,10 +146,8 @@ try {
 
   .chip-fac { background:#fff; border-color:#e2e8f0; color:#94a3b8; cursor:pointer; }
   .chip-fac.on { background:#0ea5e9; border-color:#0ea5e9; color:#fff; }
-  /* 등록 탭 — 구분 필터(신규/차수추가됨/과거 검사이력) 칩과, 과거 검사이력이 있는 행의
+  /* 등록 탭 — 과거 검사이력이 있는 행의
      연한 노란 배경(요청, 2026-12-18). 선택된 행은 인라인 파란 배경이 이 색을 덮는다. */
-  .chip-type { background:#fff; border-color:#e2e8f0; color:#94a3b8; cursor:pointer; }
-  .chip-type.on { background:#f59e0b; border-color:#f59e0b; color:#fff; }
   .qc-hist-row { background:#FEF9E1; }
   .qc-hist-row:hover { background:#FDF1BF; }
 
@@ -2067,7 +2065,6 @@ try {
           <button class="chip-fac px-3 py-1 rounded-full text-[11.5px] font-bold border" data-fac="cj1" onclick="qcNewSetFac('cj1')">충주1공장</button>
           <button class="chip-fac px-3 py-1 rounded-full text-[11.5px] font-bold border" data-fac="cj2" onclick="qcNewSetFac('cj2')">충주2공장</button>
         </div>
-        <div class="flex items-center gap-1.5 mb-2" id="qcNewTypeChips"></div>
         <div class="flex items-center gap-1.5 mb-2">
           <div class="flex gap-1.5" id="qcNewSortBtns"></div>
           <div class="relative ml-auto" style="width:130px;">
@@ -12711,7 +12708,7 @@ const _QC_MODAL_SORT_DEFS = [['round', '건명'], ['code', '단품코드']];
 // 보고싶어") — "도면출력여부" 탭에 bom/진행상태를 추가했던 것과 같은 패턴.
 const _QC_MODAL_FIELD_DEFS = {
   notify:  _QC_MODAL_SORT_DEFS.concat([['tags', '변경유형']]),
-  confirm: _QC_MODAL_SORT_DEFS,
+  confirm: _QC_MODAL_SORT_DEFS.concat([['type', '구분']]),
   drawing: _QC_MODAL_SORT_DEFS.concat([['bom', 'BOM'], ['status', '진행상태']]),
   // 메인 제품검색 표(요청, 2026-11-13: "건명과 단품코드/제품코드, 날짜를 구글시트
   // 필터처럼... 그 필터안에 오름차/내림차순정렬을 따로만들어줘", 이어서 "공장칼럼,
@@ -12722,7 +12719,7 @@ const _QC_MODAL_FIELD_DEFS = {
 // 날짜 칩(납기일/포장일/검사완료일) 클릭으로도 이 공용 정렬 상태를 쓰므로(요청,
 // 2026-10-29), 그 칩들의 field 키(실제 칼럼명 그대로)도 같이 매핑해둔다. bom/status는
 // 실제 품목 데이터의 칼럼명(BOM/검사)으로 매핑.
-const _QC_MODAL_SORT_FIELD = { round: '건명', code: '단품코드', bom: 'BOM', status: '검사', tags: '변경태그', factory: '공장명', 납기일: '납기일', 포장일: '포장일', 검사일: '검사일' };
+const _QC_MODAL_SORT_FIELD = { round: '건명', code: '단품코드', bom: 'BOM', status: '검사', tags: '변경태그', type: '구분', factory: '공장명', 납기일: '납기일', 포장일: '포장일', 검사일: '검사일' };
 
 // ─── 신규품목확인 모달 공통 날짜 기간 필터(납기일/포장일/검사완료일) ───────────
 // 확인/등록/도면출력여부 탭의 "납기" 정렬 버튼을 없애고, 제품검색 상단의 날짜기준
@@ -12852,7 +12849,7 @@ function _qcRenderMainColButtons() {
 // 동일 동작).
 let _qcModalColFilters = {
   notify:  { round: null, code: null, tags: null },
-  confirm: { round: null, code: null },
+  confirm: { round: null, code: null, type: null },
   drawing: { round: null, code: null, bom: null, status: null },
   main:    { factory: null, round: null, code: null, bom: null, 납기일: null, 포장일: null, 검사일: null }
 };
@@ -12875,6 +12872,7 @@ function _qcFieldMatchesFilter(d, fieldName, filterSet) {
   if (fieldName === '변경태그') {
     return (d.변경태그 || []).some(t => filterSet.has(QC_TAG_LABELS[t] || t));
   }
+  if (fieldName === '구분') return _qcNewTypeLabels(d).some(l => filterSet.has(l));
   return filterSet.has((d[fieldName] || '').toString());
 }
 function _qcModalItemsExceptField(tab, exceptField) {
@@ -12901,6 +12899,10 @@ function _qcColFilterAllValues(tab, field) {
   const set = new Set();
   if (fieldName === '변경태그') {
     items.forEach(d => (d.변경태그 || []).forEach(t => { const label = QC_TAG_LABELS[t] || t; if (label) set.add(label); }));
+  } else if (fieldName === '구분') {
+    // 정해진 순서(신규 → 차수추가됨 → 과거 검사이력)로, 실제 있는 값만
+    items.forEach(d => _qcNewTypeLabels(d).forEach(l => set.add(l)));
+    return QC_NEW_TYPE_LABELS.filter(l => set.has(l));
   } else {
     items.forEach(d => { const v = (d[fieldName] || '').toString().trim(); if (v) set.add(v); });
   }
@@ -13048,8 +13050,8 @@ function _qcColFilterPanelHtml(tab, field) {
   // 끼여서 휠/스크롤바 조작이 패널이 아니라 그 바깥 컨테이너로 먹혔다. 포장강화 쪽에서
   // 2026-12-09에 이미 적용한 것과 같은 방식(position:fixed로 뷰포트 기준에 띄움)으로 맞춘다.
   return `<div id="qcColFilterPanel_${tab}_${field}" onclick="event.stopPropagation();" style="position:fixed;visibility:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);width:200px;z-index:9999;overflow:hidden;">
-    <div onclick="_qcColFilterSortPick('${tab}','${field}','asc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 오름차순</div>
-    <div onclick="_qcColFilterSortPick('${tab}','${field}','desc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;border-bottom:1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 내림차순</div>
+    ${field === 'type' ? '' : `<div onclick="_qcColFilterSortPick('\${tab}','\${field}','asc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 오름차순</div>
+    <div onclick="_qcColFilterSortPick('\${tab}','\${field}','desc')" style="padding:9px 12px;font-size:12.5px;font-weight:600;color:#334155;cursor:pointer;border-bottom:1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">정렬, 내림차순</div>`}
     <div style="padding:8px 12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#6D5CE8;font-weight:700;margin-bottom:6px;">
         <span style="cursor:pointer;" onclick="_qcColFilterSelectAll('${tab}','${field}')">${allValues.length}개 모두 선택</span>
@@ -13448,7 +13450,6 @@ function _qcNewItems() {
 // 검사완료 리스트(archiveRows)에 있지만, 진행중 리스트에 검사완료로 남아있는 행도
 // 같이 본다(자기 자신은 제외). 기준은 단품코드+색상이 둘 다 같아야 한다(요청, 2026-12-18:
 // "과거 검사이력기준은 단품코드와 색상이 일치해야해") — 대소문자·앞뒤 공백은 무시.
-let _qcNewTypeFilter = { new: false, round: false, hist: false };
 function _qcHistIso(s) {
   const d = parseKDate(s);
   return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
@@ -13474,39 +13475,29 @@ function _qcInspectHistoryFor(d, idx) {
   return ((idx || _qcInspectHistoryIndex()).get(hkey) || []).filter(h => h !== d);
 }
 function _qcNewIsRoundAdd(d) { return (d.비고 || '').includes('차수'); }
-// 구분 필터 — "신규"/"차수추가됨"은 둘 중 고른 것(둘 다 고르면 둘 다), "과거 검사이력"은
-// 거기에 추가로 거는 조건(이력 있는 것만). 예: 차수추가됨+과거 검사이력 = 차수만
-// 추가된 품목 중 이미 검사한 적 있는 것.
-function _qcNewApplyTypeFilter(items, idx) {
-  const f = _qcNewTypeFilter;
-  return items.filter(d => {
-    if (f.new || f.round) {
-      const isRound = _qcNewIsRoundAdd(d);
-      if (!((f.new && !isRound) || (f.round && isRound))) return false;
-    }
-    if (f.hist && !_qcInspectHistoryFor(d, idx).length) return false;
-    return true;
-  });
+// "구분" 드롭다운 필터(요청, 2026-12-18: 처음엔 칩 3개를 펼쳐놨는데 "건명/단품코드 필터처럼
+// 드롭다운 형식으로" 바꿔달라고 해서) — 건명/단품코드와 같은 칼럼 필터 장치를 그대로
+// 쓰고, '구분'이라는 가상 칼럼만 특별 취급한다(_qcFieldMatchesFilter/_qcColFilterAllValues).
+// 한 품목의 구분값은 "신규" 또는 "차수추가됨" 하나 + 이력이 있으면 "과거 검사이력"까지
+// 최대 2개라서, "변경유형" 필터처럼 체크된 값 중 하나라도 가지고 있으면 보인다.
+const QC_NEW_TYPE_LABELS = ['신규', '차수추가됨', '과거 검사이력'];
+// 필터는 품목마다 호출돼서 이력 색인을 매번 새로 만들면 느리다 — 데이터가 그대로면
+// 잠깐(2초) 재사용한다.
+let _qcHistIdxCache = null;
+function _qcInspectHistoryIndexCached() {
+  const c = _qcHistIdxCache, now = Date.now();
+  if (c && c.a === allData && c.b === archiveRows && c.na === allData.length && c.nb === archiveRows.length && now - c.t < 2000) return c.map;
+  const map = _qcInspectHistoryIndex();
+  _qcHistIdxCache = { a: allData, b: archiveRows, na: allData.length, nb: archiveRows.length, t: now, map };
+  return map;
 }
-function _qcNewVisibleItems(idx) {
-  return _qcNewApplyTypeFilter(_qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm'), idx || _qcInspectHistoryIndex());
+function _qcNewTypeLabels(d) {
+  const labels = [_qcNewIsRoundAdd(d) ? '차수추가됨' : '신규'];
+  if (_qcInspectHistoryFor(d, _qcInspectHistoryIndexCached()).length) labels.push('과거 검사이력');
+  return labels;
 }
-function qcNewToggleType(t) {
-  _qcNewTypeFilter[t] = !_qcNewTypeFilter[t];
-  qcNewRenderList();
-}
-function _qcNewRenderTypeChips(idx) {
-  const el = document.getElementById('qcNewTypeChips');
-  if (!el) return;
-  const base = _qcNewItems();
-  const cNew = base.filter(d => !_qcNewIsRoundAdd(d)).length;
-  const cRound = base.filter(d => _qcNewIsRoundAdd(d)).length;
-  const cHist = base.filter(d => _qcInspectHistoryFor(d, idx).length).length;
-  const chip = (t, label, n, icon) => `<button class="chip-type px-3 py-1 rounded-full text-[11.5px] font-bold border flex items-center gap-1${_qcNewTypeFilter[t] ? ' on' : ''}" onclick="qcNewToggleType('${t}')">${icon ? `<i class="${icon} text-[10px]"></i>` : ''}${label} <span style="opacity:.75;">${n}</span></button>`;
-  el.innerHTML = '<span class="text-[11px] font-bold text-slate-400 mr-0.5">구분</span>'
-    + chip('new', '신규', cNew)
-    + chip('round', '차수추가됨', cRound)
-    + chip('hist', '과거 검사이력', cHist, 'fa-solid fa-clock-rotate-left');
+function _qcNewVisibleItems() {
+  return _qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm');
 }
 
 function qcNewOpenHistory(key, e) {
@@ -13659,7 +13650,7 @@ function qcOpenNewItemsModal() {
   // 읽으려다 바로 이 에러가 났다 — 'main'도 같이 들고 있어야 한다.
   _qcModalColFilters = {
     notify: { round: null, code: null, tags: null },
-    confirm: { round: null, code: null },
+    confirm: { round: null, code: null, type: null },
     drawing: { round: null, code: null, bom: null, status: null },
     main: { factory: null, round: null, code: null, bom: null, 납기일: null, 포장일: null, 검사일: null }
   };
@@ -13673,7 +13664,6 @@ function qcOpenNewItemsModal() {
 
   if (!mobile) {
     _qcNewFac = 'all';
-    _qcNewTypeFilter = { new: false, round: false, hist: false };
     _qcNewSelected = new Set();
     document.getElementById('qcNewStatus').textContent = '';
     const qcNewSearchEl = document.getElementById('qcNewSearchInput'); if (qcNewSearchEl) qcNewSearchEl.value = '';
@@ -13709,8 +13699,7 @@ function qcNewRenderList() {
   const dateRowEl = document.getElementById('qcNewDateFilterRow');
   if (dateRowEl) dateRowEl.innerHTML = _qcModalDateFilterRowHtml('confirm');
   const histIdx = _qcInspectHistoryIndex();
-  _qcNewRenderTypeChips(histIdx);
-  const items = _qcModalSortItems(_qcNewVisibleItems(histIdx), _qcNewSortKey, _qcNewSortAsc);
+  const items = _qcModalSortItems(_qcNewVisibleItems(), _qcNewSortKey, _qcNewSortAsc);
   if (!items.length) {
     body.innerHTML = '<div class="text-center text-[13px] text-slate-400 py-10">신규 품목이 없습니다.</div>';
   } else {
@@ -13769,7 +13758,7 @@ function qcNewToggleAll(checked) {
 }
 function _qcNewUpdateSelUi() {
   const histIdx = _qcInspectHistoryIndex();
-  const items = _qcNewVisibleItems(histIdx);
+  const items = _qcNewVisibleItems();
   // "과거 검사완료" — 선택한 품목 중 과거 검사이력이 있는 게 하나라도 있어야 켜진다
   const pastBtn = document.getElementById('qcNewPastDoneBtn');
   if (pastBtn) pastBtn.disabled = !allData.some(d => d.신규 && _qcNewSelected.has(_qcNewKey(d)) && _qcInspectHistoryFor(d, histIdx).length);
