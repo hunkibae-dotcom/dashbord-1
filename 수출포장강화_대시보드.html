@@ -19021,6 +19021,8 @@ async function peExportOrderXlsx(ordNo, meta, items) {
 
             <div id="pkgDetailFeedback" style="font-size:12.5px;font-weight:700;text-align:center;min-height:16px;margin-top:14px;"></div>
             <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #f1f5f9;padding-top:16px;margin-top:14px;">
+                <button onclick="pkgOpenRework('재투입','detail')" style="padding:9px 16px;border-radius:8px;border:1px solid #fcd34d;background:#fffbeb;color:#b45309;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" title="실재고에서 빼고 수출 현황을 생산중으로"><i class="fa-solid fa-arrow-rotate-left"></i> 재투입</button>
+                <button onclick="pkgOpenRework('재회수','detail')" style="padding:9px 16px;border-radius:8px;border:1px solid #c4b5fd;background:#f5f3ff;color:#6d28d9;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;margin-right:auto;" title="실재고에서 빼고 수출 현황을 회수중으로"><i class="fa-solid fa-truck-ramp-box"></i> 재회수</button>
                 <button onclick="deletePkgItemDetail()" id="pkgDetailDeleteBtn" style="padding:9px 22px;border-radius:8px;border:1px solid #fecaca;background:#fff;color:#dc2626;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
                     <i class="fa-solid fa-trash"></i> 삭제
                 </button>
@@ -19925,13 +19927,43 @@ async function peExportOrderXlsx(ordNo, meta, items) {
 
         <div id="pkgBulkFeedback" style="font-size:12.5px;font-weight:700;text-align:center;min-height:16px;margin:12px 0;"></div>
         <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #f1f5f9;padding-top:16px;">
-            <button onclick="pkgBulkDelete()" id="pkgBulkDeleteBtn" style="padding:9px 22px;border-radius:8px;border:1px solid #fecaca;background:#fff;color:#dc2626;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
+            <button onclick="pkgOpenRework('재투입','bulk')" style="padding:9px 16px;border-radius:8px;border:1px solid #fcd34d;background:#fffbeb;color:#b45309;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" title="실재고에서 빼고 수출 현황을 생산중으로"><i class="fa-solid fa-arrow-rotate-left"></i> 재투입</button>
+                <button onclick="pkgOpenRework('재회수','bulk')" style="padding:9px 16px;border-radius:8px;border:1px solid #c4b5fd;background:#f5f3ff;color:#6d28d9;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;margin-right:auto;" title="실재고에서 빼고 수출 현황을 회수중으로"><i class="fa-solid fa-truck-ramp-box"></i> 재회수</button>
+                <button onclick="pkgBulkDelete()" id="pkgBulkDeleteBtn" style="padding:9px 22px;border-radius:8px;border:1px solid #fecaca;background:#fff;color:#dc2626;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
                 <i class="fa-solid fa-trash"></i> 삭제
             </button>
             <button onclick="pkgBulkApply()" id="pkgBulkApplyBtn"
                 style="padding:9px 22px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
                 <i class="fa-solid fa-check"></i> 적용
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── 재투입/재회수(요청, 2026-12-18) — 품목수정창·일괄수정창 공용 ──────────────
+     사유+수량(전량 버튼)을 받아 "반영"을 누르면 실재고에서 그 수량을 빼고 수출 현황
+     진행상태를 생산중(재투입)/회수중(재회수)으로 바꾼다. 비고는 기존 문구 뒤에 붙는다. -->
+<div id="pkgReworkModal" onclick="if(event.target===this)pkgCloseRework()"
+    style="display:none;position:fixed;inset:0;z-index:230;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+    <div id="pkgReworkBox" style="position:relative;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:24px 28px;width:560px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.18);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <div id="pkgReworkTitle" style="font-size:16px;font-weight:800;color:#1e293b;"></div>
+            <button onclick="pkgCloseRework()" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#64748b;font-size:15px;cursor:pointer;width:30px;height:30px;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="pkgReworkDesc" style="font-size:12px;color:#64748b;margin:6px 0 12px;line-height:1.5;flex-shrink:0;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-shrink:0;">
+            <div style="font-size:12px;font-weight:700;color:#64748b;">품목별 수량</div>
+            <button type="button" id="pkgReworkAllBtn" onclick="_pkgReworkFillAll()" style="padding:4px 10px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:11.5px;font-weight:700;cursor:pointer;">모두 전량</button>
+        </div>
+        <div id="pkgReworkList" style="overflow-y:auto;flex:1;min-height:0;max-height:38vh;border:1px solid #f1f5f9;border-radius:10px;padding:4px 8px;"></div>
+        <div style="font-size:12px;font-weight:700;color:#64748b;margin:14px 0 6px;flex-shrink:0;">사유 <span style="color:#dc2626;">*</span></div>
+        <textarea id="pkgReworkReason" rows="2" oninput="_pkgReworkPreview()" placeholder="예) 모서리 함몰"
+            style="width:100%;background:#fff;color:#1e293b;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;outline:none;box-sizing:border-box;resize:vertical;font-family:inherit;flex-shrink:0;"></textarea>
+        <div id="pkgReworkPreview" style="font-size:11.5px;color:#64748b;margin-top:6px;min-height:15px;flex-shrink:0;word-break:break-all;"></div>
+        <div id="pkgReworkFeedback" style="font-size:12.5px;font-weight:700;text-align:center;min-height:16px;margin:10px 0 4px;white-space:pre-line;flex-shrink:0;"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #f1f5f9;padding-top:14px;flex-shrink:0;">
+            <button onclick="pkgCloseRework()" style="padding:9px 20px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:14px;font-weight:600;cursor:pointer;">취소</button>
+            <button onclick="pkgApplyRework()" id="pkgReworkApplyBtn" style="padding:9px 22px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-check"></i> 반영</button>
         </div>
     </div>
 </div>
@@ -20616,6 +20648,138 @@ function onNativeScanResult(raw) {
   document.addEventListener('touchend', function () { if (s && s.mode === 'touch') end(); }, { passive: true });
   document.addEventListener('touchcancel', function () { if (s && s.mode === 'touch') end(); }, { passive: true });
 })();
+</script>
+<script>
+// ── 재투입/재회수(요청, 2026-12-18) ─────────────────────────────────────────
+let _pkgReworkMode = '', _pkgReworkSrc = '', _pkgReworkItems = [], _pkgReworkBusy = false;
+function _pkgReworkStockQty(it) {
+    let t = 0;
+    Object.keys(datasetMap).forEach(k => {
+        if (!k.includes('충주공장 재고')) return;
+        (datasetMap[k] || []).forEach(x => {
+            if ((x.code || '').toUpperCase() === (it.code || '').toUpperCase() && (x.round || '') === (it.round || '')
+                && _pkgNormColor(x.color) === _pkgNormColor(it.color)) t += Number(x.qty) || 0;
+        });
+    });
+    return t;
+}
+function _pkgReworkExportNote(it) {
+    let note = '';
+    Object.keys(datasetMap).forEach(k => {
+        if (note || !k.includes('수출 현황')) return;
+        const x = (datasetMap[k] || []).find(x => (x.code || '').toUpperCase() === (it.code || '').toUpperCase() && (x.round || '') === (it.round || '')
+            && _pkgNormColor(x.color) === _pkgNormColor(it.color));
+        if (x) note = (x.note || '').toString().trim();
+    });
+    return note;
+}
+function _pkgReworkEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function pkgOpenRework(mode, src) {
+    let base = [];
+    if (src === 'detail') {
+        if (!_pkgCode) return;
+        base = [{ code: _pkgCode, round: _pkgRound, color: _pkgColor }];
+    } else {
+        base = (_pkgBulkItems || []).map(it => ({ code: it.code, round: it.round, color: it.color }));
+    }
+    if (!base.length) return;
+    _pkgReworkMode = mode; _pkgReworkSrc = src;
+    _pkgReworkItems = base.map(it => Object.assign({}, it, { stock: _pkgReworkStockQty(it), note: _pkgReworkExportNote(it) }));
+    document.getElementById('pkgReworkTitle').innerHTML = mode === '재투입'
+        ? '<i class="fa-solid fa-arrow-rotate-left" style="color:#b45309;margin-right:7px;"></i>재투입'
+        : '<i class="fa-solid fa-truck-ramp-box" style="color:#6d28d9;margin-right:7px;"></i>재회수';
+    document.getElementById('pkgReworkDesc').innerHTML = '입력한 수량만큼 <b>실재고에서 빠지고</b>, 수출 현황 진행상태가 <b>"' + (mode === '재투입' ? '생산중' : '회수중')
+        + '"</b>으로 바뀝니다(수출 현황 수량은 그대로). 일부만 보낸 경우 나중에 입고처리되면 실재고 수량이 정수량으로 돌아옵니다.';
+    document.getElementById('pkgReworkAllBtn').style.display = _pkgReworkItems.length > 1 ? '' : 'none';
+    document.getElementById('pkgReworkList').innerHTML = _pkgReworkItems.map((it, i) => {
+        const no = it.stock <= 0;
+        return '<div style="display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid #f1f5f9;' + (no ? 'opacity:.5;' : '') + '">'
+            + '<div style="flex:1;min-width:0;"><div style="font-size:12.5px;font-weight:700;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _pkgReworkEsc(it.round) + '</div>'
+            + '<div style="font-size:11.5px;color:#64748b;">' + _pkgReworkEsc(it.code) + (_pkgNormColor(it.color) ? ' / ' + _pkgReworkEsc(it.color) : '') + ' · 실재고 <b>' + it.stock + '</b>ea</div></div>'
+            + (no ? '<span style="font-size:11.5px;color:#dc2626;font-weight:700;">실재고 없음</span>'
+                : '<input type="number" min="1" max="' + it.stock + '" class="pkg-rework-qty" data-i="' + i + '" oninput="_pkgReworkPreview()" placeholder="수량" style="width:72px;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px;text-align:right;outline:none;">'
+                + '<span style="font-size:12px;color:#64748b;">ea</span>'
+                + '<button type="button" onclick="_pkgReworkFillOne(' + i + ')" style="padding:5px 9px;border-radius:7px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:11.5px;font-weight:700;cursor:pointer;">전량</button>')
+            + '</div>';
+    }).join('');
+    document.getElementById('pkgReworkReason').value = '';
+    document.getElementById('pkgReworkFeedback').textContent = '';
+    _pkgReworkPreview();
+    document.getElementById('pkgReworkModal').style.display = 'flex';
+    setTimeout(() => { const q = document.querySelector('.pkg-rework-qty'); if (q) q.focus(); }, 50);
+}
+function _pkgReworkFillOne(i) {
+    const el = document.querySelector('.pkg-rework-qty[data-i="' + i + '"]');
+    if (el) { el.value = _pkgReworkItems[i].stock; el.dataset.all = '1'; }
+    _pkgReworkPreview();
+}
+function _pkgReworkFillAll() { _pkgReworkItems.forEach((it, i) => { if (it.stock > 0) _pkgReworkFillOne(i); }); }
+function _pkgReworkPreview() {
+    const el = document.getElementById('pkgReworkPreview');
+    const reason = (document.getElementById('pkgReworkReason').value || '').trim();
+    const first = document.querySelector('.pkg-rework-qty');
+    if (!first) { el.textContent = ''; return; }
+    document.querySelectorAll('.pkg-rework-qty').forEach(q => { if (Number(q.value) !== _pkgReworkItems[+q.dataset.i].stock) delete q.dataset.all; });
+    const it = _pkgReworkItems[+first.dataset.i];
+    const text = (first.value || 'N') + 'ea ' + (reason || '(사유)') + ' ' + _pkgReworkMode;
+    el.textContent = '비고 미리보기' + (_pkgReworkItems.length > 1 ? '(첫 품목)' : '') + ': ' + (it.note ? it.note + ' - ' + text : text);
+}
+function pkgCloseRework() {
+    if (_pkgReworkBusy) { _pkgShowSyncToast('시트에 반영 중입니다 — 끝나면 닫아주세요', true); return; }
+    document.getElementById('pkgReworkModal').style.display = 'none';
+}
+async function pkgApplyRework() {
+    if (_pkgReworkBusy) return;
+    const fb = document.getElementById('pkgReworkFeedback');
+    fb.style.color = '#dc2626';
+    const reason = (document.getElementById('pkgReworkReason').value || '').trim();
+    const items = [];
+    for (const q of document.querySelectorAll('.pkg-rework-qty')) {
+        const it = _pkgReworkItems[+q.dataset.i];
+        const v = (q.value || '').trim();
+        if (!v) continue;
+        const n = Number(v);
+        if (!(n > 0)) { fb.textContent = it.code + ': 수량을 1 이상으로 입력해주세요.'; return; }
+        if (n > it.stock) { fb.textContent = it.code + ': 실재고(' + it.stock + 'ea)보다 많이 입력했습니다.'; return; }
+        items.push({ code: it.code, round: it.round, color: _pkgNormColor(it.color), qty: n, all: q.dataset.all === '1' || n === it.stock });
+    }
+    if (!items.length) { fb.textContent = '수량을 입력해주세요(전량은 "전량" 버튼).'; return; }
+    if (!reason) { fb.textContent = '사유를 입력해주세요.'; document.getElementById('pkgReworkReason').focus(); return; }
+    fb.textContent = '';
+
+    _pkgReworkBusy = true;
+    const btn = document.getElementById('pkgReworkApplyBtn');
+    const orig = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 반영 중...';
+    const box = document.getElementById('pkgReworkBox');
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:absolute;inset:0;z-index:60;border-radius:18px;background:rgba(255,255,255,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;';
+    ov.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:30px;color:#0284c7;"></i><div style="font-size:15px;font-weight:800;color:#1e293b;">' + items.length + '건 ' + _pkgReworkMode + ' — 시트에 반영 중입니다</div><div class="pkg-busy-sec" style="font-size:12px;color:#64748b;">0초 경과 · 완료될 때까지 창을 닫지 마세요</div>';
+    box.appendChild(ov);
+    const t0 = Date.now();
+    const timer = setInterval(() => { const e = ov.querySelector('.pkg-busy-sec'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000) + '초 경과 · 완료될 때까지 창을 닫지 마세요'; }, 1000);
+    let res = null, err = null;
+    try {
+        res = await fetch(_pkgGasUrl(), { method: 'POST', body: JSON.stringify({ action: 'pkgRework', mode: _pkgReworkMode, reason: reason, items: items }), signal: AbortSignal.timeout(120000) }).then(r => r.json());
+    } catch (e) { err = e; }
+    clearInterval(timer); ov.remove();
+    _pkgReworkBusy = false;
+    btn.disabled = false; btn.innerHTML = orig;
+    if (err || !res) { fb.textContent = '반영 실패: ' + ((err && err.message) || '응답 없음'); _pkgShowSyncToast(_pkgReworkMode + ' 반영 실패', true); return; }
+    const doneCount = res.doneCount || 0;
+    const errs = res.errors || (res.ok === false && res.message ? [res.message] : []);
+    if (doneCount > 0) {
+        _pkgShowSyncToast('✓ ' + doneCount + '건 ' + _pkgReworkMode + ' 반영 완료' + (errs.length ? ' (실패 ' + errs.length + '건)' : ''), !!errs.length);
+        syncWithGoogleSheets(false);
+    }
+    if (errs.length) {
+        fb.textContent = (doneCount ? '✓ ' + doneCount + '건 반영, ' : '') + '반영 못한 품목:\n' + errs.join('\n');
+        if (!doneCount) _pkgShowSyncToast(_pkgReworkMode + ' 반영 실패', true);
+        return;
+    }
+    document.getElementById('pkgReworkModal').style.display = 'none';
+    if (_pkgReworkSrc === 'detail') closePkgItemDetail(); else pkgCloseBulkModal();
+}
 </script>
 </body>
 </html>
