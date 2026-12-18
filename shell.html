@@ -1939,7 +1939,47 @@
         pkgNiRenderAll();
         document.getElementById('pkgNewItemsOverlay').style.display = 'flex';
     }
+    // 신규품목확인 "반영 중" 표시(요청, 2026-12-18) — PC 웹과 같은 방식: 화면 전체에
+    // 반투명 덮개(경과 초)를 씌워 다른 조작·닫기를 막고, 끝나면 초록/빨강 알림.
+    let _pkgNiBusyCount = 0;
+    function _pkgNiToast(msg, isError) {
+        let t = document.getElementById('pkgNiToast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'pkgNiToast';
+            t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:400;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:86vw;text-align:center;';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.style.background = isError ? '#DC2626' : '#16A34A';
+        t.style.opacity = '1';
+        t.style.transform = 'translate(-50%,0)';
+        clearTimeout(t._hideTimer);
+        t._hideTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translate(-50%,20px)'; }, 2600);
+    }
+    function _pkgNiBusyStart(label) {
+        _pkgNiBusyCount++;
+        const box = document.getElementById('pkgNewItemsOverlay');
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(255,255,255,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;';
+        ov.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:30px;color:#0284c7;"></i>'
+            + '<div style="font-size:15px;font-weight:800;color:#1e293b;">' + label + ' — 시트에 반영 중입니다</div>'
+            + '<div class="pkg-busy-sec" style="font-size:12px;color:#64748b;">0초 경과 · 완료될 때까지 기다려 주세요</div>';
+        box.appendChild(ov);
+        const t0 = Date.now();
+        const timer = setInterval(() => {
+            const el = ov.querySelector('.pkg-busy-sec');
+            if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + '초 경과 · 완료될 때까지 기다려 주세요';
+        }, 1000);
+        return function end(ok, msg) {
+            _pkgNiBusyCount = Math.max(0, _pkgNiBusyCount - 1);
+            clearInterval(timer);
+            ov.remove();
+            if (msg) _pkgNiToast(msg, !ok);
+        };
+    }
     function closePkgNewItemsOverlay() {
+        if (_pkgNiBusyCount > 0) { _pkgNiToast('시트에 반영 중입니다 — 끝나면 닫아주세요', true); return; }
         document.getElementById('pkgNewItemsOverlay').style.display = 'none';
     }
     function pkgNiSwitchTab(tab) {
@@ -2221,7 +2261,9 @@
         if (!list.length) return;
         const btn = document.getElementById('pkgNiConfirmBtn');
         const orig = btn.innerHTML;
-        btn.disabled = true; btn.innerHTML = '처리 중...';
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 반영 중...';
+        const busyEnd = _pkgNiBusyStart(list.length + '건 확인 처리');
+        let busyOk = false, busyMsg = '';
         const items = list.map(it => ({ code: it.code, round: it.round, color: it.color }));
         const d = new Date();
         const dateStr = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -2233,9 +2275,12 @@
             _invalidateDataCache();
             _pkgNiSelConfirm.clear();
             pkgNiRenderAll();
+            busyOk = true; busyMsg = '✓ ' + items.length + '건 확인 반영 완료';
         } catch (e) {
+            busyMsg = '확인 반영 실패: ' + ((e && e.message) || e);
             alert('확인 처리 실패: ' + ((e && e.message) || e));
         } finally {
+            busyEnd(busyOk, busyMsg);
             btn.innerHTML = orig; _pkgNiUpdateSelUi('confirm');
         }
     }
@@ -2254,7 +2299,9 @@
         if (!confirm('선택한 ' + list.length + '건을 수출 현황 시트에서 완전히 삭제합니다.' + (dueOnly.length ? ('\n(납기변경만 있는 ' + dueOnly.length + '건은 삭제 대상에서 제외됩니다.)') : '') + '\n되돌릴 수 없습니다. 계속할까요?')) return;
         const btn = document.getElementById('pkgNiDeleteBtn');
         const orig = btn.innerHTML;
-        btn.disabled = true; btn.innerHTML = '삭제 중...';
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 삭제 중...';
+        const busyEnd = _pkgNiBusyStart(list.length + '건 삭제');
+        let busyOk = false, busyMsg = '';
         const items = list.map(it => ({ code: it.code, round: it.round, color: it.color }));
         try {
             const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'pkgDeleteNewItems', items: items }), signal: AbortSignal.timeout(60000) }).then(r => r.json());
@@ -2264,9 +2311,12 @@
             _invalidateDataCache();
             _pkgNiSelConfirm.clear();
             pkgNiRenderAll();
+            busyOk = true; busyMsg = '✓ ' + items.length + '건 삭제 반영 완료';
         } catch (e) {
+            busyMsg = '삭제 실패: ' + ((e && e.message) || e);
             alert('삭제 실패: ' + ((e && e.message) || e));
         } finally {
+            busyEnd(busyOk, busyMsg);
             btn.innerHTML = orig; _pkgNiUpdateSelUi('confirm');
         }
     }
@@ -2498,7 +2548,9 @@
         if (!list.length) return;
         const btn = document.getElementById('pkgNiBarcodeBtn');
         const orig = btn.innerHTML;
-        btn.disabled = true; btn.innerHTML = '처리 중...';
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 반영 중...';
+        const busyEnd = _pkgNiBusyStart(list.length + '건 바코드 출력 확인');
+        let busyOk = false, busyMsg = '';
         const items = list.map(it => ({ code: it.code, round: it.round, color: it.color }));
         try {
             const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'pkgMarkBarcodePrinted', items: items }), signal: AbortSignal.timeout(60000) }).then(r => r.json());
@@ -2508,9 +2560,12 @@
             _invalidateDataCache();
             _pkgNiSelBarcode.clear();
             pkgNiRenderAll();
+            busyOk = true; busyMsg = '✓ ' + items.length + '건 바코드 출력 반영 완료';
         } catch (e) {
+            busyMsg = '바코드 반영 실패: ' + ((e && e.message) || e);
             alert('처리 실패: ' + ((e && e.message) || e));
         } finally {
+            busyEnd(busyOk, busyMsg);
             btn.innerHTML = orig; _pkgNiUpdateSelUi('barcode');
         }
     }
