@@ -13602,6 +13602,10 @@ async function qcNewPastDoneSelected() {
 
   const byFac = {};
   targets.forEach(t => { (byFac[t.d.공장] || (byFac[t.d.공장] = [])).push(t); });
+  // 보고서 제외용 — 처리 전 검사완료 리스트에 이미 있던 줄(키)을 기억해 두었다가,
+  // 처리 후 "새로 생긴 줄"만 정확히 골라 제외한다(아래 _qcExcludePastDoneFromReport).
+  const preArchiveKeys = new Set(archiveRows.map(_miKey));
+  const okTargets = [];
   let okCount = 0, failCount = 0;
   const failMsgs = [];
   for (const fac of Object.keys(byFac)) {
@@ -13629,7 +13633,7 @@ async function qcNewPastDoneSelected() {
       }).then(r => r.json()).catch(() => null);
       if (!r3 || r3.status !== 'success') throw new Error((r3 && r3.message) || '검사완료 리스트 이동 실패');
       okCount += list.length;
-      list.forEach(t => _qcNewSelected.delete(_qcNewKey(t.d)));
+      list.forEach(t => { _qcNewSelected.delete(_qcNewKey(t.d)); okTargets.push(t); });
     } catch (e) {
       failCount += list.length;
       failMsgs.push(e.message || String(e));
@@ -13639,6 +13643,7 @@ async function qcNewPastDoneSelected() {
   statusEl.style.color = '#64748b';
   statusEl.textContent = '시트 반영 확인 중...';
   try { await loadData(true); } catch (e) { /* 새로고침 실패는 아래 메시지로만 알림 */ }
+  const rpEx = _qcExcludePastDoneFromReport(okTargets.map(t => t.d), preArchiveKeys);
   busyEnd(!failCount, failCount ? `반영 실패 ${failCount}건 (성공 ${okCount}건)` : `✓ ${okCount}건 과거 검사완료 — 시트에 반영됐습니다`);
   qcNewRenderList();
   if (failCount) {
@@ -13648,6 +13653,44 @@ async function qcNewPastDoneSelected() {
     statusEl.style.color = '#16a34a';
     statusEl.textContent = `✓ ${okCount}건을 과거 마지막 검사일로 검사완료 처리했습니다.` + (skipped.length ? ` (이력 없는 ${skipped.length}건 제외)` : '');
   }
+  if (rpEx.done) statusEl.textContent += ` · 보고서에서 ${rpEx.done}건 제외`;
+  if (rpEx.miss.length) {
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent += ` · ⚠ 보고서 제외 못한 ${rpEx.miss.length}건(${rpEx.miss.join(', ')}) — 보고서에서 직접 제외해주세요`;
+  }
+}
+
+// 과거 검사완료로 처리한 품목은 보고서에서 뺀다(요청, 2026-12-18). 반드시 "이번에 처리한
+// 그 건명·차수의 줄"만 제외해야 한다 — 예: CCX가 AA-11로 이미 검사돼 보고서에 있고, 나중에
+// "AA외2차수"로 다시 들어와 과거 검사완료 처리한 경우, AA외2차수 줄만 빠지고 원래 검사한
+// AA-11 줄은 보고서에 그대로 남아야 한다. 보고서 키(_miKey)가 건명+단품코드+색상+수량이라
+// 건명이 다르면 절대 같은 키가 될 수 없고, 거기에 더해 "처리 전엔 없던 줄"만 고르므로
+// 같은 건명으로 예전에 검사한 줄이 이미 있어도 그 줄은 건드리지 않는다. 못 찾으면 추측하지
+// 않고 건너뛴 뒤 사용자에게 알린다(엉뚱한 줄을 빼는 것보다 안전).
+function _qcExcludePastDoneFromReport(items, preArchiveKeys) {
+  _rpInvalidateKeyIndex();
+  let done = 0;
+  const miss = [];
+  (items || []).forEach(d => {
+    const same = x => (x.건명 || '') === (d.건명 || '') && (x.단품코드 || '') === (d.단품코드 || '')
+      && (x.색상 || '') === (d.색상 || '') && String(x.수량 || 0) === String(d.수량 || 0);
+    const cands = archiveRows.filter(x => same(x) && !preArchiveKeys.has(_miKey(x)));
+    if (!cands.length) { miss.push(d.단품코드 || '?'); return; }
+    const key = _miKey(cands[cands.length - 1]);
+    _rpEnsureRecord(key);
+    const sel = _reportSelected[key];
+    if (!sel) { miss.push(d.단품코드 || '?'); return; }
+    sel.override = 'excluded';
+    sel._updatedAt = Date.now();
+    _rpDirtyMetaKeys.add(key);
+    _rpSyncMetaToServer(key);
+    done++;
+  });
+  if (done) {
+    _rpSaveToStorage(false, true);
+    try { renderReportList(); } catch (e) { /* 보고서 화면이 아직 안 그려졌으면 열 때 반영됨 */ }
+  }
+  return { done, miss };
 }
 
 // 탭 전환 — 확인(notify)/등록(confirm)/도면출력여부(drawing). 신규등록(manual)은
