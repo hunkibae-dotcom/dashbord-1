@@ -8883,7 +8883,7 @@ async function ieApplyRework() {
     }
     document.getElementById('ieReworkSheet').style.display = 'none';
     if (_ieReworkSrc === 'detail') closeItemEdit(); else { _sfCloseBulkEdit(); _sfSelected.clear(); }
-    try { await loadData(true); renderAll(); } catch (e) {}
+    try { await loadData(true); if (typeof runSearch === "function") runSearch(); renderAll(); } catch (e) {}
 }
 </script>
 </body>
