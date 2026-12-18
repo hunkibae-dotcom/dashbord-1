@@ -2807,7 +2807,7 @@ function parseRows(rows, factory) {
       변경태그: (row[row.length - 4] || []).filter(t => t !== 'pack' || !!((row[row.length - 3] || {}).pack || '').toString().trim()),
       변경이전값: row[row.length - 3] || {},
       _mergeNoteRaw: row[row.length - 2] || '',
-      공정진행률: row[row.length - 1] || '',
+      공정진행률: (row[row.length - 1] == null ? '' : row[row.length - 1]), // 0%도 빈 값으로 바뀌지 않게(2026-12-18)
     });
   }
   return result;
