@@ -13446,8 +13446,8 @@ function _qcNewItems() {
 // "같은 건인데 차수만 다르고, 검사는 이전에 이미 한 품목"을 골라내기 위해, 같은
 // 단품코드로 과거에 검사완료(검사 === '검사', 검사일 있음)된 기록을 찾는다. 주로
 // 검사완료 리스트(archiveRows)에 있지만, 진행중 리스트에 검사완료로 남아있는 행도
-// 같이 본다(자기 자신은 제외). 색상은 다를 수 있어서 코드만으로 묶고, 이력 창에서
-// 색상이 다르면 빨간 글씨로 알려준다.
+// 같이 본다(자기 자신은 제외). 기준은 단품코드+색상이 둘 다 같아야 한다(요청, 2026-12-18:
+// "과거 검사이력기준은 단품코드와 색상이 일치해야해") — 대소문자·앞뒤 공백은 무시.
 let _qcNewTypeFilter = { new: false, round: false, hist: false };
 function _qcHistIso(s) {
   const d = parseKDate(s);
@@ -13458,9 +13458,10 @@ function _qcInspectHistoryIndex() {
   const add = d => {
     if (!d || d.검사 !== '검사' || !parseKDate(d.검사일)) return;
     const code = (d.단품코드 || '').trim();
+    const hkey = code.toUpperCase() + '|' + (d.색상 || '').trim().toUpperCase();
     if (!code) return;
-    if (!map.has(code)) map.set(code, []);
-    map.get(code).push(d);
+    if (!map.has(hkey)) map.set(hkey, []);
+    map.get(hkey).push(d);
   };
   (archiveRows || []).forEach(add);
   (allData || []).forEach(add);
@@ -13469,7 +13470,8 @@ function _qcInspectHistoryIndex() {
 }
 // 최근 검사일 순(맨 앞 = 마지막으로 검사한 기록)
 function _qcInspectHistoryFor(d, idx) {
-  return ((idx || _qcInspectHistoryIndex()).get((d.단품코드 || '').trim()) || []).filter(h => h !== d);
+  const hkey = (d.단품코드 || '').trim().toUpperCase() + '|' + (d.색상 || '').trim().toUpperCase();
+  return ((idx || _qcInspectHistoryIndex()).get(hkey) || []).filter(h => h !== d);
 }
 function _qcNewIsRoundAdd(d) { return (d.비고 || '').includes('차수'); }
 // 구분 필터 — "신규"/"차수추가됨"은 둘 중 고른 것(둘 다 고르면 둘 다), "과거 검사이력"은
@@ -13531,13 +13533,12 @@ function qcNewOpenHistory(key, e) {
         <th class="text-left py-2 whitespace-nowrap">포장</th>
       </tr></thead>
       <tbody>${hist.map((h, i) => {
-        const colorDiff = (h.색상 || '') !== (d.색상 || '');
         const fac = h.공장 === 'cj1' ? '충주1' : h.공장 === 'cj2' ? '충주2' : (h.공장명 || '');
         return `<tr class="border-b border-slate-100${i === 0 ? ' bg-amber-50' : ''}">
           <td class="py-2 pr-2 whitespace-nowrap font-mono font-bold text-slate-700">${esc(h.검사일)}${i === 0 ? ' <span class="text-[10px] font-extrabold px-1 py-0.5 rounded bg-amber-200 text-amber-800">최근</span>' : ''}</td>
           <td class="py-2 pr-2 text-slate-700 font-semibold">${esc(h.건명)}</td>
           <td class="py-2 pr-2 whitespace-nowrap text-slate-500">${esc(fac)}</td>
-          <td class="py-2 pr-2 whitespace-nowrap ${colorDiff ? 'text-red-600 font-bold' : 'text-slate-500'}" ${colorDiff ? 'title="지금 품목과 색상이 다릅니다"' : ''}>${esc(h.색상 || '-')}</td>
+          <td class="py-2 pr-2 whitespace-nowrap text-slate-500">${esc(h.색상 || '-')}</td>
           <td class="py-2 pr-2 whitespace-nowrap text-right text-slate-500">${esc(h.수량 || 0)}EA</td>
           <td class="py-2 pr-2 whitespace-nowrap text-slate-500">${esc(h.납기일 || '—')}</td>
           <td class="py-2 whitespace-nowrap text-slate-500">${esc(h.포장일 || '—')}</td>
