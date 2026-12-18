@@ -13672,6 +13672,7 @@ function qcOpenNewItemsModal() {
 
   if (!mobile) {
     _qcNewFac = 'all';
+    _qcNewTypeFilter = { new: false, round: false, hist: false };
     _qcNewSelected = new Set();
     document.getElementById('qcNewStatus').textContent = '';
     const qcNewSearchEl = document.getElementById('qcNewSearchInput'); if (qcNewSearchEl) qcNewSearchEl.value = '';
@@ -13706,7 +13707,9 @@ function qcNewRenderList() {
   if (sortBtnsEl) sortBtnsEl.innerHTML = _qcModalSortBtnsHtml('confirm');
   const dateRowEl = document.getElementById('qcNewDateFilterRow');
   if (dateRowEl) dateRowEl.innerHTML = _qcModalDateFilterRowHtml('confirm');
-  const items = _qcModalSortItems(_qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm'), _qcNewSortKey, _qcNewSortAsc);
+  const histIdx = _qcInspectHistoryIndex();
+  _qcNewRenderTypeChips(histIdx);
+  const items = _qcModalSortItems(_qcNewVisibleItems(histIdx), _qcNewSortKey, _qcNewSortAsc);
   if (!items.length) {
     body.innerHTML = '<div class="text-center text-[13px] text-slate-400 py-10">신규 품목이 없습니다.</div>';
   } else {
@@ -13723,7 +13726,14 @@ function qcNewRenderList() {
       const roundDisplay = countryLabel ? `(${countryLabel}) ${d.건명}` : d.건명;
       const attrKey = key.replace(/"/g, '&quot;');
       const jsKey = key.replace(/'/g, "\\'");
-      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl hover:bg-slate-50 rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_qcRsMouseDown(_qcNewRs, '${jsKey}', event)" style="cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
+      // 과거 검사이력이 있으면 행을 연한 노란색으로 + 오른쪽에 "이력 N" 버튼(요청, 2026-12-18)
+      const hist = _qcInspectHistoryFor(d, histIdx);
+      const histLast = hist.length ? _qcHistIso(hist[0].검사일) : '';
+      const histCls = hist.length ? ' qc-hist-row' : ' hover:bg-slate-50';
+      const histBtn = hist.length
+        ? `<button onclick="qcNewOpenHistory('${_jsAttr(key)}', event)" title="과거 검사이력 보기" class="shrink-0 h-7 px-2 rounded-lg border border-amber-300 bg-white text-amber-700 hover:bg-amber-50 text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-clock-rotate-left text-[10.5px]"></i>이력 ${hist.length}</button>`
+        : '';
+      return `<div class="flex items-start gap-2.5 px-2 py-2 rounded-xl${histCls} rs-row${checked ? ' rs-row-selected' : ''}" data-rs-key="${attrKey}" onmousedown="_qcRsMouseDown(_qcNewRs, '${jsKey}', event)" style="cursor:pointer;${checked ? 'background:rgba(37,99,235,.08);' : ''}">
         <span class="mt-1 w-[18px] h-[18px] rounded-full bg-slate-100 text-slate-400 text-[10px] font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -13736,8 +13746,10 @@ function qcNewRenderList() {
             <span class="font-mono cursor-pointer border-b border-dashed border-slate-300" onclick="copyCellText('${_jsAttr(d.단품코드)}', event)">${d.단품코드}</span>
             <span>${d.색상 || '-'} · ${d.수량 || 0}EA</span>
             <span>납기 ${d.납기일 || '—'} · 포장 ${d.포장일 || '—'}</span>
+            ${histLast ? `<span class="text-amber-700 font-semibold">최근검사 ${histLast}</span>` : ''}
           </div>
         </div>
+        ${histBtn}
         <button onclick="qcNewCopyRow('${_jsAttr(key)}', event)" title="프로젝트 / 단품코드 / 색상 / 단품명칭 / 수량 / 공장 / 포장일 / 출고일 / 검사자 복사 — 표에 그대로 붙여넣기" class="shrink-0 w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600">
           <i class="fa-regular fa-copy text-[12px]"></i>
         </button>
@@ -13751,11 +13763,15 @@ function qcNewRenderList() {
 }
 
 function qcNewToggleAll(checked) {
-  _qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm').forEach(d => { const k = _qcNewKey(d); if (checked) _qcNewSelected.add(k); else _qcNewSelected.delete(k); });
+  _qcNewVisibleItems().forEach(d => { const k = _qcNewKey(d); if (checked) _qcNewSelected.add(k); else _qcNewSelected.delete(k); });
   qcNewRenderList();
 }
 function _qcNewUpdateSelUi() {
-  const items = _qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm');
+  const histIdx = _qcInspectHistoryIndex();
+  const items = _qcNewVisibleItems(histIdx);
+  // "과거 검사완료" — 선택한 품목 중 과거 검사이력이 있는 게 하나라도 있어야 켜진다
+  const pastBtn = document.getElementById('qcNewPastDoneBtn');
+  if (pastBtn) pastBtn.disabled = !allData.some(d => d.신규 && _qcNewSelected.has(_qcNewKey(d)) && _qcInspectHistoryFor(d, histIdx).length);
   document.getElementById('qcNewSelCount').textContent = _qcNewSelected.size + '건 선택';
   const allCb = document.getElementById('qcNewSelectAll');
   if (allCb) allCb.checked = items.length > 0 && items.every(d => _qcNewSelected.has(_qcNewKey(d)));
