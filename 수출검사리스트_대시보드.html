@@ -146,10 +146,8 @@ try {
 
   .chip-fac { background:#fff; border-color:#e2e8f0; color:#94a3b8; cursor:pointer; }
   .chip-fac.on { background:#0ea5e9; border-color:#0ea5e9; color:#fff; }
-  /* 등록 탭 — 과거 검사이력이 있는 행의
+  /* (등록 탭 과거 검사이력 행 노란 배경은 요청으로 없앰, 2026-12-18 — 왼쪽 태그로 구분)
      연한 노란 배경(요청, 2026-12-18). 선택된 행은 인라인 파란 배경이 이 색을 덮는다. */
-  .qc-hist-row { background:#FEF9E1; }
-  .qc-hist-row:hover { background:#FDF1BF; }
 
   /* 신규품목 확인 모달의 탭바(확인/등록/도면출력여부/신규등록, 요청 2026-10-22) */
   .qtab { position:relative; padding:12px 4px; font-weight:800; font-size:13.5px; color:#94a3b8; cursor:pointer; white-space:nowrap; }
@@ -13491,10 +13489,13 @@ function _qcInspectHistoryIndexCached() {
   _qcHistIdxCache = { a: allData, b: archiveRows, na: allData.length, nb: archiveRows.length, t: now, map };
   return map;
 }
+// 기준 변경(요청, 2026-12-18: "신규인데 과거 검사이력이 있으면 신규로 표시하지 말고
+// 과거 검사완료로 표시… 구분필터에서 신규에서는 빠지게") — 이제 한 품목은 셋 중
+// 정확히 하나에만 속한다: 이력 있으면 "과거 검사이력"(태그는 "과거 검사완료"),
+// 없으면 비고 기준으로 "차수추가됨" 또는 "신규".
 function _qcNewTypeLabels(d) {
-  const labels = [_qcNewIsRoundAdd(d) ? '차수추가됨' : '신규'];
-  if (_qcInspectHistoryFor(d, _qcInspectHistoryIndexCached()).length) labels.push('과거 검사이력');
-  return labels;
+  if (_qcInspectHistoryFor(d, _qcInspectHistoryIndexCached()).length) return ['과거 검사이력'];
+  return [_qcNewIsRoundAdd(d) ? '차수추가됨' : '신규'];
 }
 function _qcNewVisibleItems() {
   return _qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm');
@@ -13709,6 +13710,10 @@ function qcNewRenderList() {
       const facLabel = d.공장 === 'cj1' ? '충주1' : '충주2';
       const facCls = d.공장 === 'cj1' ? 'bg-sky-50 text-sky-600' : 'bg-orange-50 text-orange-600';
       const newTag = (d.비고 || '').includes('차수') ? '신규 차수 추가됨' : '신규';
+      const hasHist = _qcInspectHistoryFor(d, histIdx).length > 0;
+      const tagHtml = hasHist
+        ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700"><i class="fa-solid fa-clock-rotate-left" style="font-size:9px;margin-right:2px;"></i>과거 검사완료</span>'
+        : `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-600">${newTag}</span>`;
       // 건명 왼쪽에 (국가명) 표시(요청, 2026-10-29) — 건명 맨 앞 거래처 코드로 국가를
       // 추정하는 기존 보고서용 매핑(_rpCountryLabel)을 그대로 재사용. 매핑에 없는
       // 코드는 국가명 없이 기존 그대로 건명만 보여준다.
@@ -13716,10 +13721,10 @@ function qcNewRenderList() {
       const roundDisplay = countryLabel ? `(${countryLabel}) ${d.건명}` : d.건명;
       const attrKey = key.replace(/"/g, '&quot;');
       const jsKey = key.replace(/'/g, "\\'");
-      // 과거 검사이력이 있으면 행을 연한 노란색으로 + 오른쪽에 "이력 N" 버튼(요청, 2026-12-18)
+      // 과거 검사이력이 있으면 오른쪽에 "이력 N" 버튼(요청, 2026-12-18)
       const hist = _qcInspectHistoryFor(d, histIdx);
       const histLast = hist.length ? _qcHistIso(hist[0].검사일) : '';
-      const histCls = hist.length ? ' qc-hist-row' : ' hover:bg-slate-50';
+      const histCls = ' hover:bg-slate-50';
       const histBtn = hist.length
         ? `<button onclick="qcNewOpenHistory('${_jsAttr(key)}', event)" title="과거 검사이력 보기" class="shrink-0 h-7 px-2 rounded-lg border border-amber-300 bg-white text-amber-700 hover:bg-amber-50 text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-clock-rotate-left text-[10.5px]"></i>이력 ${hist.length}</button>`
         : '';
@@ -13728,7 +13733,7 @@ function qcNewRenderList() {
         <div class="flex-1 min-w-0 flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${facCls}">${facLabel}</span>
-            <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-600">${newTag}</span>
+            ${tagHtml}
             <span class="text-[13.5px] font-bold text-slate-800 cursor-pointer border-b border-dashed border-slate-300" onclick="qcNewCopyRound('${_jsAttr(key)}', event)">${roundDisplay}</span>
             ${_qcRoundDetailBtnHtml(d)}
           </div>
