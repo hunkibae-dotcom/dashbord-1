@@ -3708,7 +3708,9 @@ function renderKPIs(fullData) {
   // 등록 N, 도면 N 이렇게 표기"). allData는 cj1+cj2 전체가 이미 합쳐진 전역
   // 배열이라 그 탭들의 카운트 배지(qtabCnt-notify/confirm/drawing)와 같은 값이
   // 그대로 나온다 — 여기 숫자가 바뀌면 모달 배지도 똑같이 바뀐다.
-  document.getElementById('kpiNewConfirm').textContent = allData.filter(d => d.변경태그 && d.변경태그.some(t => t !== 'new')).length.toLocaleString();
+  // 버그 수정(요청, 2026-12-18: "카드엔 확인 1인데 창 들어가면 확인 0") — 카드만
+  // 예전 기준(신규 품목 제외 안 함)으로 세고 있었다. 창의 확인 탭과 같은 함수를 쓴다.
+  document.getElementById('kpiNewConfirm').textContent = _qcNotifyAllItems().length.toLocaleString();
   document.getElementById('kpiNewRegister').textContent = allData.filter(d => d.신규).length.toLocaleString();
   document.getElementById('kpiNewDrawing').textContent = allData.filter(d => d.도면미출력 && d.source !== 'archive').length.toLocaleString();
 
@@ -12686,8 +12688,11 @@ let _qcNotifySelected = new Set();
 // 다른 태그(예: 수량변경)가 같이 붙어서 이 조건을 통과해 확인 탭에도 같이 보였다.
 // d.신규(비고의 "신규"/"신규 차수 추가됨" 문구로 판정하는 플래그, 등록 탭의 기준과
 // 동일)가 서 있으면 태그 종류와 상관없이 확인 탭에서는 전부 뺀다.
+function _qcNotifyAllItems() {
+  return allData.filter(d => !d.신규 && d.변경태그 && d.변경태그.some(t => t !== 'new'));
+}
 function _qcNotifyItems() {
-  const items = allData.filter(d => !d.신규 && d.변경태그 && d.변경태그.some(t => t !== 'new'));
+  const items = _qcNotifyAllItems();
   return _qcNotifyFac === 'all' ? items : items.filter(d => d.공장 === _qcNotifyFac);
 }
 function _qcNotifyRenderChips() {
