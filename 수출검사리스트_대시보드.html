@@ -2870,6 +2870,15 @@ function parseKDate(str) {
   return new Date(+m[1], +m[2] - 1, +m[3]);
 }
 
+// 날짜면 날짜로, 아니면 글자로 비교(요청, 2026-12-18: "날짜필터 오름차/내림차순이 날짜가
+// 아니라 단순 숫자(글자) 기준" — "2027. 1. 9"와 "2027. 1. 23"을 글자로 비교하면 9가 더
+// 크다고 나왔다). 둘 다 날짜로 읽히면 날짜 순, 아니면 기존처럼 가나다 순.
+function _cmpDateAware(av, bv) {
+  const da = parseKDate(av == null ? '' : String(av)), db = parseKDate(bv == null ? '' : String(bv));
+  if (da && db) return da - db;
+  return String(av == null ? '' : av).localeCompare(String(bv == null ? '' : bv), 'ko');
+}
+
 function ddayInfo(str) {
   const d = parseKDate(str);
   if (!d) return null;
@@ -10871,7 +10880,7 @@ function _qcSpecCardHtml(code, matches, hintText) {
     + (!QC_CODE_TYPES.includes(codeType) ? `<option value="${codeType}" selected data-legacy="1">${codeType} (이전 값)</option>` : '');
 
   if (!window._mItemMap) window._mItemMap = {};
-  const historyRows = [...matches].sort((a, b) => (a.납기일 || '').localeCompare(b.납기일 || ''));
+  const historyRows = [...matches].sort((a, b) => _cmpDateAware(a.납기일 || '', b.납기일 || ''));
   const historyHtml = historyRows.length ? historyRows.map((d, idx) => {
     const mik = 'spec_' + codeAttr + '_' + idx;
     window._mItemMap[mik] = d;
@@ -11559,7 +11568,7 @@ function _kpiDetailRender() {
       const fa = a.공장 === 'cj1' ? 0 : 1, fb = b.공장 === 'cj1' ? 0 : 1;
       if (fa !== fb) return fa - fb;
       const da = a[_kpiDetailSortField] || '', db = b[_kpiDetailSortField] || '';
-      const cmp = da.localeCompare(db);
+      const cmp = _cmpDateAware(da, db);
       return _kpiDetailSortDir === 'asc' ? cmp : -cmp;
     });
   }
@@ -11643,7 +11652,7 @@ function openKpiDetail(type) {
     if (type === 'accum') {
       const accumAll = [...allData.filter(d => d.검사 === '검사'), ...archiveRows];
       _kpiDetailItems = accumAll.filter(d => mFactory === 'all' || d.공장 === mFactory)
-        .sort((a, b) => (b.포장일 || '').localeCompare(a.포장일 || ''));
+        .sort((a, b) => _cmpDateAware(b.포장일 || '', a.포장일 || ''));
     }
   }
 
@@ -12799,7 +12808,7 @@ function _qcModalSortItems(items, key, asc) {
     if (!av && !bv) return 0;
     if (!av) return 1;
     if (!bv) return -1;
-    return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return asc ? _cmpDateAware(av, bv) : _cmpDateAware(bv, av);
   });
 }
 const _QC_MODAL_SORT_STATE = {
@@ -12902,7 +12911,7 @@ function _qcColFilterAllValues(tab, field) {
   } else {
     items.forEach(d => { const v = (d[fieldName] || '').toString().trim(); if (v) set.add(v); });
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
+  return Array.from(set).sort(_cmpDateAware);
 }
 function _qcColFilterToggleOpen(tab, field) {
   const key = tab + '|' + field;
@@ -14066,7 +14075,7 @@ function _qcMrLookupName(code) {
   if (!code) return '';
   const pool = [].concat(allData || [], archiveRows || []).filter(d => (d.단품코드 || '').toUpperCase() === code);
   if (!pool.length) return '';
-  pool.sort((a, b) => (b.납기일 || '').localeCompare(a.납기일 || ''));
+  pool.sort((a, b) => _cmpDateAware(b.납기일 || '', a.납기일 || ''));
   return pool[0].단품명칭 || '';
 }
 function qcMrOnCodeInput(id) {
@@ -14232,7 +14241,7 @@ function _spuProcessCheckDisplayList() {
     list.sort((a, b) => {
       const av = (a[field] || '').toString(), bv = (b[field] || '').toString();
       if (!av && !bv) return 0; if (!av) return 1; if (!bv) return -1;
-      return _spuProcessCheckSortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return _spuProcessCheckSortAsc ? _cmpDateAware(av, bv) : _cmpDateAware(bv, av);
     });
   }
   return list;
