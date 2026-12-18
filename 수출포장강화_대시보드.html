@@ -20680,7 +20680,10 @@ function pkgOpenRework(mode, src) {
         if (!_pkgCode) return;
         base = [{ code: _pkgCode, round: _pkgRound, color: _pkgColor }];
     } else {
-        base = (_pkgBulkItems || []).map(it => ({ code: it.code, round: it.round, color: it.color }));
+        // 같은 품목(코드+건명+색상)이 재고 분할 행으로 여러 줄 선택돼도 한 번만 처리한다.
+        const seen = new Set();
+        base = (_pkgBulkItems || []).map(it => ({ code: it.code, round: it.round, color: it.color }))
+            .filter(it => { const k = (it.code || '').toUpperCase() + '|' + it.round + '|' + _pkgNormColor(it.color); if (seen.has(k)) return false; seen.add(k); return true; });
     }
     if (!base.length) return;
     _pkgReworkMode = mode; _pkgReworkSrc = src;
