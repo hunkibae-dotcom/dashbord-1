@@ -13442,6 +13442,188 @@ function _qcNewItems() {
   return _qcNewFac === 'all' ? items : items.filter(d => d.공장 === _qcNewFac);
 }
 
+// ─── 등록 탭: 과거 검사이력(요청, 2026-12-18) ───────────────────────────────
+// "같은 건인데 차수만 다르고, 검사는 이전에 이미 한 품목"을 골라내기 위해, 같은
+// 단품코드로 과거에 검사완료(검사 === '검사', 검사일 있음)된 기록을 찾는다. 주로
+// 검사완료 리스트(archiveRows)에 있지만, 진행중 리스트에 검사완료로 남아있는 행도
+// 같이 본다(자기 자신은 제외). 색상은 다를 수 있어서 코드만으로 묶고, 이력 창에서
+// 색상이 다르면 빨간 글씨로 알려준다.
+let _qcNewTypeFilter = { new: false, round: false, hist: false };
+function _qcHistIso(s) {
+  const d = parseKDate(s);
+  return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+}
+function _qcInspectHistoryIndex() {
+  const map = new Map();
+  const add = d => {
+    if (!d || d.검사 !== '검사' || !parseKDate(d.검사일)) return;
+    const code = (d.단품코드 || '').trim();
+    if (!code) return;
+    if (!map.has(code)) map.set(code, []);
+    map.get(code).push(d);
+  };
+  (archiveRows || []).forEach(add);
+  (allData || []).forEach(add);
+  map.forEach(list => list.sort((x, y) => parseKDate(y.검사일) - parseKDate(x.검사일)));
+  return map;
+}
+// 최근 검사일 순(맨 앞 = 마지막으로 검사한 기록)
+function _qcInspectHistoryFor(d, idx) {
+  return ((idx || _qcInspectHistoryIndex()).get((d.단품코드 || '').trim()) || []).filter(h => h !== d);
+}
+function _qcNewIsRoundAdd(d) { return (d.비고 || '').includes('차수'); }
+// 구분 필터 — "신규"/"차수추가됨"은 둘 중 고른 것(둘 다 고르면 둘 다), "과거 검사이력"은
+// 거기에 추가로 거는 조건(이력 있는 것만). 예: 차수추가됨+과거 검사이력 = 차수만
+// 추가된 품목 중 이미 검사한 적 있는 것.
+function _qcNewApplyTypeFilter(items, idx) {
+  const f = _qcNewTypeFilter;
+  return items.filter(d => {
+    if (f.new || f.round) {
+      const isRound = _qcNewIsRoundAdd(d);
+      if (!((f.new && !isRound) || (f.round && isRound))) return false;
+    }
+    if (f.hist && !_qcInspectHistoryFor(d, idx).length) return false;
+    return true;
+  });
+}
+function _qcNewVisibleItems(idx) {
+  return _qcNewApplyTypeFilter(_qcModalApplyColFilters(_qcModalApplyDateFilter(_qcModalSearchFilter(_qcNewItems(), 'qcNewSearchInput'), 'confirm'), 'confirm'), idx || _qcInspectHistoryIndex());
+}
+function qcNewToggleType(t) {
+  _qcNewTypeFilter[t] = !_qcNewTypeFilter[t];
+  qcNewRenderList();
+}
+function _qcNewRenderTypeChips(idx) {
+  const el = document.getElementById('qcNewTypeChips');
+  if (!el) return;
+  const base = _qcNewItems();
+  const cNew = base.filter(d => !_qcNewIsRoundAdd(d)).length;
+  const cRound = base.filter(d => _qcNewIsRoundAdd(d)).length;
+  const cHist = base.filter(d => _qcInspectHistoryFor(d, idx).length).length;
+  const chip = (t, label, n, icon) => `<button class="chip-type px-3 py-1 rounded-full text-[11.5px] font-bold border flex items-center gap-1${_qcNewTypeFilter[t] ? ' on' : ''}" onclick="qcNewToggleType('${t}')">${icon ? `<i class="${icon} text-[10px]"></i>` : ''}${label} <span style="opacity:.75;">${n}</span></button>`;
+  el.innerHTML = '<span class="text-[11px] font-bold text-slate-400 mr-0.5">구분</span>'
+    + chip('new', '신규', cNew)
+    + chip('round', '차수추가됨', cRound)
+    + chip('hist', '과거 검사이력', cHist, 'fa-solid fa-clock-rotate-left');
+}
+
+function qcNewOpenHistory(key, e) {
+  if (e) { e.stopPropagation(); e.preventDefault(); }
+  const d = _qcNewItems().find(it => _qcNewKey(it) === key) || allData.find(it => it.신규 && _qcNewKey(it) === key);
+  if (!d) return;
+  const hist = _qcInspectHistoryFor(d);
+  const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  document.getElementById('qcHistSub').innerHTML =
+    `<span class="font-mono font-bold text-slate-700">${esc(d.단품코드)}</span> · ${esc(d.색상 || '-')} · 지금 건명: ${esc(d.건명)}`
+    + (hist.length ? `<br><span class="text-amber-700 font-semibold">총 ${hist.length}건 · 마지막 검사일 ${esc(_qcHistIso(hist[0].검사일))} ("과거 검사완료" 시 이 날짜로 입력됩니다)</span>` : '');
+  const body = document.getElementById('qcHistBody');
+  if (!hist.length) {
+    body.innerHTML = '<div class="text-center text-[13px] text-slate-400 py-10">과거 검사이력이 없습니다.</div>';
+  } else {
+    body.innerHTML = `<table class="w-full text-[12px]" style="border-collapse:collapse;">
+      <thead><tr class="text-slate-400 text-[11px] font-bold border-b border-slate-200">
+        <th class="text-left py-2 pr-2 whitespace-nowrap">검사일</th>
+        <th class="text-left py-2 pr-2">건명</th>
+        <th class="text-left py-2 pr-2 whitespace-nowrap">공장</th>
+        <th class="text-left py-2 pr-2 whitespace-nowrap">색상</th>
+        <th class="text-right py-2 pr-2 whitespace-nowrap">수량</th>
+        <th class="text-left py-2 pr-2 whitespace-nowrap">납기</th>
+        <th class="text-left py-2 whitespace-nowrap">포장</th>
+      </tr></thead>
+      <tbody>${hist.map((h, i) => {
+        const colorDiff = (h.색상 || '') !== (d.색상 || '');
+        const fac = h.공장 === 'cj1' ? '충주1' : h.공장 === 'cj2' ? '충주2' : (h.공장명 || '');
+        return `<tr class="border-b border-slate-100${i === 0 ? ' bg-amber-50' : ''}">
+          <td class="py-2 pr-2 whitespace-nowrap font-mono font-bold text-slate-700">${esc(h.검사일)}${i === 0 ? ' <span class="text-[10px] font-extrabold px-1 py-0.5 rounded bg-amber-200 text-amber-800">최근</span>' : ''}</td>
+          <td class="py-2 pr-2 text-slate-700 font-semibold">${esc(h.건명)}</td>
+          <td class="py-2 pr-2 whitespace-nowrap text-slate-500">${esc(fac)}</td>
+          <td class="py-2 pr-2 whitespace-nowrap ${colorDiff ? 'text-red-600 font-bold' : 'text-slate-500'}" ${colorDiff ? 'title="지금 품목과 색상이 다릅니다"' : ''}>${esc(h.색상 || '-')}</td>
+          <td class="py-2 pr-2 whitespace-nowrap text-right text-slate-500">${esc(h.수량 || 0)}EA</td>
+          <td class="py-2 pr-2 whitespace-nowrap text-slate-500">${esc(h.납기일 || '—')}</td>
+          <td class="py-2 whitespace-nowrap text-slate-500">${esc(h.포장일 || '—')}</td>
+        </tr>`;
+      }).join('')}</tbody></table>`;
+  }
+  document.getElementById('qcHistModal').classList.remove('hidden');
+}
+function qcCloseHistModal() {
+  document.getElementById('qcHistModal').classList.add('hidden');
+}
+
+// "과거 검사완료" 버튼 — 선택한 품목 중 과거 검사이력이 있는 것만, 과거 마지막
+// 검사일을 검사완료일로 넣고 검사완료 리스트로 옮긴다. 이미 있는 기능 3개를 순서대로
+// 부른다(구글 스크립트 수정 없음): ① 등록탭 "확인"과 같은 confirmNewItems로 비고의
+// "신규" 문구 제거(안 지우면 검사완료 리스트로 그 글자가 같이 넘어감) → ② updateInspectDate
+// → ③ 품목수정창의 검사완료 이동과 같은 qcMigrateToCompleted(destStatus '검사').
+async function qcNewPastDoneSelected() {
+  const idx = _qcInspectHistoryIndex();
+  const selected = allData.filter(d => d.신규 && _qcNewSelected.has(_qcNewKey(d)));
+  const targets = [], skipped = [];
+  selected.forEach(d => {
+    const h = _qcInspectHistoryFor(d, idx);
+    if (h.length) targets.push({ d, date: _qcHistIso(h[0].검사일) }); else skipped.push(d);
+  });
+  if (!targets.length) return;
+  const preview = targets.slice(0, 10).map(t => `· ${t.d.단품코드} (${t.d.색상 || '-'}) → ${t.date}`).join('\n')
+    + (targets.length > 10 ? `\n… 외 ${targets.length - 10}건` : '');
+  if (!confirm(`선택한 ${targets.length}건을 과거 마지막 검사일로 "검사완료" 처리하고 검사완료 리스트로 옮길까요?\n\n${preview}`
+    + (skipped.length ? `\n\n※ 과거 검사이력이 없는 ${skipped.length}건은 제외됩니다.` : ''))) return;
+
+  const statusEl = document.getElementById('qcNewStatus');
+  const btn = document.getElementById('qcNewPastDoneBtn');
+  btn.disabled = true;
+  statusEl.style.color = '#64748b';
+  statusEl.textContent = `과거 검사완료 처리 중... (${targets.length}건)`;
+
+  const byFac = {};
+  targets.forEach(t => { (byFac[t.d.공장] || (byFac[t.d.공장] = [])).push(t); });
+  let okCount = 0, failCount = 0;
+  const failMsgs = [];
+  for (const fac of Object.keys(byFac)) {
+    const list = byFac[fac];
+    const url = _gasUrlForFactory(fac);
+    if (!url) { failCount += list.length; failMsgs.push(fac + ' 연동 주소 없음'); continue; }
+    try {
+      const r1 = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'confirmNewItems', items: list.map(t => ({ round: t.d.건명, code: t.d.단품코드, color: t.d.색상, qty: String(t.d.수량 || '') })) }),
+        signal: AbortSignal.timeout(60000)
+      }).then(r => r.json());
+      if (!r1 || r1.status !== 'success') throw new Error((r1 && r1.message) || '신규 표시 제거 실패');
+
+      await Promise.all(list.map(async t => {
+        const qs = new URLSearchParams({ action: 'updateInspectDate', round: t.d.건명 || '', code: t.d.단품코드 || '', color: t.d.색상 || '', qty: t.d.수량 || '', date: t.date });
+        const j = await fetch(url + '?' + qs.toString(), { signal: AbortSignal.timeout(30000) }).then(r => r.json()).catch(() => null);
+        if (!j || j.status !== 'success') throw new Error('검사일 입력 실패: ' + t.d.단품코드 + (j && j.message ? ' — ' + j.message : ''));
+      }));
+
+      const r3 = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'qcMigrateToCompleted', items: list.map(t => ({ round: t.d.건명 || '', code: t.d.단품코드 || '', color: t.d.색상 || '', qty: t.d.수량 || '', destStatus: '검사' })) }),
+        signal: AbortSignal.timeout(60000)
+      }).then(r => r.json()).catch(() => null);
+      if (!r3 || r3.status !== 'success') throw new Error((r3 && r3.message) || '검사완료 리스트 이동 실패');
+      okCount += list.length;
+      list.forEach(t => _qcNewSelected.delete(_qcNewKey(t.d)));
+    } catch (e) {
+      failCount += list.length;
+      failMsgs.push(e.message || String(e));
+    }
+  }
+
+  statusEl.style.color = '#64748b';
+  statusEl.textContent = '시트 반영 확인 중...';
+  try { await loadData(true); } catch (e) { /* 새로고침 실패는 아래 메시지로만 알림 */ }
+  qcNewRenderList();
+  if (failCount) {
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = `✓ ${okCount}건 과거 검사완료 처리, 실패 ${failCount}건 — ${failMsgs.join(' / ')}`;
+  } else {
+    statusEl.style.color = '#16a34a';
+    statusEl.textContent = `✓ ${okCount}건을 과거 마지막 검사일로 검사완료 처리했습니다.` + (skipped.length ? ` (이력 없는 ${skipped.length}건 제외)` : '');
+  }
+}
+
 // 탭 전환 — 확인(notify)/등록(confirm)/도면출력여부(drawing). 신규등록(manual)은
 // 제품검색 표의 "추가" 버튼으로 옮겼다(요청, 2026-12-04).
 function qcSwitchTab(tab) {
