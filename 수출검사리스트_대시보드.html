@@ -13306,9 +13306,8 @@ async function qcNotifyConfirmSelected() {
   if (!selected.length) return;
   const statusEl = document.getElementById('qcNotifyStatus');
   const btn = document.getElementById('qcNotifyOkBtn');
-  btn.disabled = true;
-  const _qcNotifyBtnOrigHtml = btn.innerHTML;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>처리 중...';
+  const busyEnd = _qcBusyStart('qcNotifyOkBtn', selected.length + '건 확인 처리');
+  let busyOk = false, busyMsg = '';
   statusEl.style.color = '#64748b';
   statusEl.textContent = '확인 처리 중...';
   const byFac = { cj1: [], cj2: [] };
@@ -13331,6 +13330,7 @@ async function qcNotifyConfirmSelected() {
     _qcNotifySelected = new Set();
     statusEl.style.color = '#16a34a';
     statusEl.textContent = '✓ 확인 처리했습니다.';
+    busyOk = true; busyMsg = '✓ ' + selected.length + '건 확인 처리 — 시트에 반영됐습니다';
     qcNotifyRender();
     if (!isMobile()) qcNewRenderList(); // 등록 탭도 같은 데이터(신규 품목)를 보니 같이 갱신
     applyFilters();
@@ -13338,9 +13338,10 @@ async function qcNotifyConfirmSelected() {
   } catch (e) {
     statusEl.style.color = '#dc2626';
     statusEl.textContent = '오류: ' + e.message;
+    busyMsg = '반영 실패: ' + e.message;
   } finally {
+    busyEnd(busyOk, busyMsg);
     btn.disabled = _qcNotifySelected.size === 0;
-    btn.innerHTML = _qcNotifyBtnOrigHtml;
   }
 }
 
@@ -13426,15 +13427,31 @@ function _qcDrawingUpdateSelUi() {
   if (btn) btn.disabled = _qcDrawingSelected.size === 0;
 }
 // 기존 "출력" 필터 버튼의 일괄수정과 같은 액션(markDrawingPrinted)을 재사용한다.
-function qcDrawingConfirmSelected() {
+async function qcDrawingConfirmSelected() {
   const selected = allData.filter(d => d.도면미출력 && _qcDrawingSelected.has(_qcNewKey(d)));
   if (!selected.length) return;
   const statusEl = document.getElementById('qcDrawingStatus');
   const btn = document.getElementById('qcDrawingOkBtn');
-  btn.disabled = true;
-  selected.forEach(d => { d.도면미출력 = false; _postMiSync(d, { action: 'markDrawingPrinted' }); });
-  statusEl.style.color = '#16a34a';
-  statusEl.textContent = `${selected.length}개 품목 도면 출력완료 처리했습니다. 시트 반영은 몇 초 정도 걸릴 수 있습니다.`;
+  // 예전엔 요청만 보내고 바로 "처리했습니다"라고 띄워서 실제 반영 여부를 알 수 없었다 —
+  // 이제 시트 응답을 품목마다 기다려서 성공/실패를 정확히 알려준다(요청, 2026-12-18).
+  const busyEnd = _qcBusyStart('qcDrawingOkBtn', selected.length + '건 도면 출력완료');
+  statusEl.style.color = '#64748b';
+  statusEl.textContent = '도면 출력완료 처리 중...';
+  let fail = 0;
+  await Promise.all(selected.map(async d => {
+    const url = _gasUrlForFactory(d.공장);
+    try {
+      if (!url) throw new Error('no url');
+      const qs = new URLSearchParams({ action: 'markDrawingPrinted', round: d.건명 || '', code: d.단품코드 || '', color: d.색상 || '', qty: d.수량 || '' });
+      const j = await fetch(url + '?' + qs.toString(), { signal: AbortSignal.timeout(30000) }).then(r => r.json());
+      if (!j || j.status !== 'success') throw new Error((j && j.message) || 'fail');
+      d.도면미출력 = false;
+    } catch (e) { fail++; }
+  }));
+  const ok = selected.length - fail;
+  busyEnd(!fail, fail ? `반영 실패 ${fail}건 (성공 ${ok}건) — 실패한 품목은 목록에 그대로 남아있습니다` : `✓ ${ok}건 도면 출력완료 — 시트에 반영됐습니다`);
+  statusEl.style.color = fail ? '#dc2626' : '#16a34a';
+  statusEl.textContent = fail ? `${ok}건 반영, ${fail}건 실패 — 다시 시도해주세요.` : `✓ ${ok}개 품목 도면 출력완료 처리했습니다.`;
   _qcDrawingSelected = new Set();
   qcDrawingRender();
   applyFilters();
@@ -13570,8 +13587,7 @@ async function qcNewPastDoneSelected() {
     + (skipped.length ? `\n\n※ 과거 검사이력이 없는 ${skipped.length}건은 제외됩니다.` : ''))) return;
 
   const statusEl = document.getElementById('qcNewStatus');
-  const btn = document.getElementById('qcNewPastDoneBtn');
-  btn.disabled = true;
+  const busyEnd = _qcBusyStart('qcNewPastDoneBtn', targets.length + '건 과거 검사완료');
   statusEl.style.color = '#64748b';
   statusEl.textContent = `과거 검사완료 처리 중... (${targets.length}건)`;
 
@@ -13614,6 +13630,7 @@ async function qcNewPastDoneSelected() {
   statusEl.style.color = '#64748b';
   statusEl.textContent = '시트 반영 확인 중...';
   try { await loadData(true); } catch (e) { /* 새로고침 실패는 아래 메시지로만 알림 */ }
+  busyEnd(!failCount, failCount ? `반영 실패 ${failCount}건 (성공 ${okCount}건)` : `✓ ${okCount}건 과거 검사완료 — 시트에 반영됐습니다`);
   qcNewRenderList();
   if (failCount) {
     statusEl.style.color = '#dc2626';
@@ -13689,7 +13706,43 @@ function qcOpenNewItemsModal() {
   document.getElementById('qcNewItemsModal').classList.remove('hidden');
 }
 function qcCloseNewItemsModal() {
+  // 시트 반영 중엔 닫지 않는다 — 닫아도 반영은 계속되지만, 끝났는지 알 수 없게 된다.
+  if (_qcBusyCount > 0) { _qcShowSyncToast('시트에 반영 중입니다 — 끝나면 닫아주세요', true); return; }
   document.getElementById('qcNewItemsModal').classList.add('hidden');
+}
+// ─── 신규품목 확인 창 — "시트에 반영 중" 표시(요청, 2026-12-18: "확인 누를 때 반영
+// 중인지 아닌지 명확한 표시가 필요해") ─────────────────────────────────────────
+// 누른 버튼은 빙글빙글 + "반영 중...", 창 전체엔 반투명 덮개(경과 초 표시)를 씌워 다른
+// 조작을 막고, 끝나면 덮개를 걷고 화면 아래에 초록(성공)/빨강(실패) 알림을 띄운다.
+let _qcBusyCount = 0;
+function _qcBusyStart(btnId, label) {
+  const btn = document.getElementById(btnId);
+  const orig = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>반영 중...'; }
+  _qcBusyCount++;
+  const box = document.querySelector('#qcNewItemsModal > div');
+  let ov = null, timer = null;
+  if (box) {
+    box.style.position = 'relative';
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(255,255,255,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;';
+    ov.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:30px;color:#6D5CE8;"></i>'
+      + '<div style="font-size:15px;font-weight:800;color:#1e293b;">' + label + ' — 시트에 반영 중입니다</div>'
+      + '<div class="qc-busy-sec" style="font-size:12px;color:#64748b;">0초 경과 · 완료될 때까지 창을 닫지 마세요</div>';
+    box.appendChild(ov);
+    const t0 = Date.now();
+    timer = setInterval(() => {
+      const el = ov.querySelector('.qc-busy-sec');
+      if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + '초 경과 · 완료될 때까지 창을 닫지 마세요';
+    }, 1000);
+  }
+  return function end(ok, msg) {
+    _qcBusyCount = Math.max(0, _qcBusyCount - 1);
+    if (timer) clearInterval(timer);
+    if (ov) ov.remove();
+    if (btn) btn.innerHTML = orig;
+    if (msg) _qcShowSyncToast(msg, !ok);
+  };
 }
 function _qcNewRenderChips() {
   document.querySelectorAll('#qcNewFacChips .chip-fac').forEach(b => b.classList.toggle('on', b.dataset.fac === _qcNewFac));
@@ -13898,7 +13951,8 @@ async function qcNewConfirmSelected() {
   if (!selected.length) return;
   const statusEl = document.getElementById('qcNewStatus');
   const btn = document.getElementById('qcNewConfirmBtn');
-  btn.disabled = true;
+  const busyEnd = _qcBusyStart('qcNewConfirmBtn', selected.length + '건 등록 확인');
+  let busyOk = false, busyMsg = '';
   statusEl.style.color = '#64748b';
   statusEl.textContent = '확인 처리 중...';
   const byFac = { cj1: [], cj2: [] };
@@ -13922,6 +13976,7 @@ async function qcNewConfirmSelected() {
     _qcNewSelected = new Set();
     statusEl.style.color = '#16a34a';
     statusEl.textContent = '✓ 확인 처리했습니다.';
+    busyOk = true; busyMsg = '✓ ' + selected.length + '건 등록 확인 — 시트에 반영됐습니다';
     qcNewRenderList();
     qcNotifyRender();
     applyFilters();
@@ -13929,7 +13984,9 @@ async function qcNewConfirmSelected() {
   } catch (e) {
     statusEl.style.color = '#dc2626';
     statusEl.textContent = '오류: ' + e.message;
+    busyMsg = '반영 실패: ' + e.message;
   } finally {
+    busyEnd(busyOk, busyMsg);
     btn.disabled = _qcNewSelected.size === 0;
   }
 }
