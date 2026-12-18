@@ -2067,6 +2067,7 @@ try {
           <button class="chip-fac px-3 py-1 rounded-full text-[11.5px] font-bold border" data-fac="cj1" onclick="qcNewSetFac('cj1')">충주1공장</button>
           <button class="chip-fac px-3 py-1 rounded-full text-[11.5px] font-bold border" data-fac="cj2" onclick="qcNewSetFac('cj2')">충주2공장</button>
         </div>
+        <div class="flex items-center gap-1.5 mb-2" id="qcNewTypeChips"></div>
         <div class="flex items-center gap-1.5 mb-2">
           <div class="flex gap-1.5" id="qcNewSortBtns"></div>
           <div class="relative ml-auto" style="width:130px;">
@@ -2127,6 +2128,7 @@ try {
         </div>
         <div class="flex gap-2">
           <button onclick="qcNewCopySelected(event)" id="qcNewCopySelBtn" disabled class="py-2 px-4 rounded-lg border border-slate-200 text-slate-600 font-bold text-[13px] disabled:opacity-40 flex items-center gap-1.5"><i class="fa-regular fa-copy"></i>선택 복사</button>
+          <button onclick="qcNewPastDoneSelected()" id="qcNewPastDoneBtn" disabled title="선택한 품목 중 과거 검사이력이 있는 품목을, 과거 마지막 검사일로 검사완료 처리합니다" class="py-2 px-4 rounded-lg border-2 border-amber-400 bg-amber-50 text-amber-700 font-bold text-[13px] disabled:opacity-40 flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left"></i>과거 검사완료</button>
           <button onclick="qcNewConfirmSelected()" id="qcNewConfirmBtn" disabled class="py-2 px-5 rounded-lg bg-accent-500 text-white font-bold text-[13px] disabled:opacity-40 flex items-center gap-1.5"><i class="fa-solid fa-check"></i>확인</button>
         </div>
       </div>
@@ -2135,6 +2137,23 @@ try {
         <button onclick="qcDrawingConfirmSelected()" id="qcDrawingOkBtn" disabled class="py-2 px-5 rounded-lg border-2 border-emerald-500 bg-emerald-50 text-emerald-600 font-bold text-[13px] disabled:opacity-40 flex items-center gap-1.5"><i class="fa-solid fa-print"></i>도면 출력완료 처리</button>
       </div>
 
+    </div>
+  </div>
+</div>
+
+<!-- ===== 과거 검사이력 보기(등록 탭 행의 "이력" 버튼, 요청 2026-12-18) — 신규품목 확인 창 위에 뜬다 ===== -->
+<div id="qcHistModal" class="hidden fixed inset-0 z-[320] bg-slate-900/40 flex items-center justify-center p-4" onclick="if(event.target===this) qcCloseHistModal()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden" style="max-width:720px;max-height:80vh;">
+    <div class="flex items-start justify-between px-5 pt-4 pb-2 shrink-0">
+      <div class="min-w-0">
+        <div class="text-[15px] font-extrabold text-slate-800"><i class="fa-solid fa-clock-rotate-left text-amber-500 mr-1.5"></i>과거 검사이력</div>
+        <div id="qcHistSub" class="text-[12px] text-slate-500 mt-0.5"></div>
+      </div>
+      <button onclick="qcCloseHistModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="qcHistBody" class="flex-1 overflow-y-auto px-5 pb-2" style="min-height:0;"></div>
+    <div class="border-t border-slate-100 px-5 py-3 flex justify-end shrink-0">
+      <button onclick="qcCloseHistModal()" class="py-2 px-6 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-[13px]">닫기</button>
     </div>
   </div>
 </div>
