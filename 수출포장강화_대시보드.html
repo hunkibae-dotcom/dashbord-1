@@ -11084,7 +11084,37 @@
                 if (document.getElementById('pkgNewModal').style.display !== 'none') renderPkgNewList();
             });
         }
+        // 신규품목확인 창 "반영 중" 표시(요청, 2026-12-18: "확인 누를 때 반영 중인지
+        // 아닌지 명확한 표시가 필요해") — 창 전체에 반투명 덮개(경과 초)를 씌워 다른
+        // 조작·창 닫기를 막고, 끝나면 덮개를 걷고 아래에 초록(성공)/빨강(실패) 알림.
+        let _pkgBusyCount = 0;
+        function _pkgBusyStart(label) {
+            _pkgBusyCount++;
+            const box = document.querySelector('#pkgNewModal > div');
+            let ov = null, timer = null;
+            if (box) {
+                box.style.position = 'relative';
+                ov = document.createElement('div');
+                ov.style.cssText = 'position:absolute;inset:0;z-index:60;border-radius:18px;background:rgba(255,255,255,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;';
+                ov.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="font-size:30px;color:#0284c7;"></i>'
+                    + '<div style="font-size:15px;font-weight:800;color:#1e293b;">' + label + ' — 시트에 반영 중입니다</div>'
+                    + '<div class="pkg-busy-sec" style="font-size:12px;color:#64748b;">0초 경과 · 완료될 때까지 창을 닫지 마세요</div>';
+                box.appendChild(ov);
+                const t0 = Date.now();
+                timer = setInterval(() => {
+                    const el = ov.querySelector('.pkg-busy-sec');
+                    if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + '초 경과 · 완료될 때까지 창을 닫지 마세요';
+                }, 1000);
+            }
+            return function end(ok, msg) {
+                _pkgBusyCount = Math.max(0, _pkgBusyCount - 1);
+                if (timer) clearInterval(timer);
+                if (ov) ov.remove();
+                if (msg) _pkgShowSyncToast(msg, !ok);
+            };
+        }
         function closePkgNewModal() {
+            if (_pkgBusyCount > 0) { _pkgShowSyncToast('시트에 반영 중입니다 — 끝나면 닫아주세요', true); return; }
             document.getElementById('pkgNewModal').style.display = 'none';
         }
 
@@ -11712,7 +11742,9 @@
             if (!targets.length) return;
             const btn = document.getElementById('pkgBarcodeConfirmBtn');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 처리 중...';
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 반영 중...';
+            const busyEnd = _pkgBusyStart(targets.length + '건 바코드 출력 확인');
+            let busyOk = false, busyMsg = '';
             const items = targets.map(it => ({ code: it.code, round: it.round, color: it.color }));
             try {
                 const gasUrl = _pkgGasUrl();
@@ -11733,9 +11765,12 @@
                 });
                 _pkgBarcodeSelected = new Set();
                 renderPkgBarcodeList();
+                busyOk = true; busyMsg = '✓ ' + items.length + '건 바코드 출력 반영 완료';
             } catch (e) {
+                busyMsg = '바코드 반영 실패: ' + e.message;
                 alert('바코드 출력 처리 중 오류: ' + e.message);
             } finally {
+                busyEnd(busyOk, busyMsg);
                 btn.disabled = false;
                 renderPkgBarcodeList();
             }
@@ -12336,6 +12371,8 @@
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 삭제 중...';
             statusEl.style.color = '#64748b';
             statusEl.textContent = '삭제 중...';
+            const busyEnd = _pkgBusyStart(list.length + '건 삭제');
+            let busyOk = false, busyMsg = '';
             const items = list.map(it => ({ code: it.code, round: it.round, color: it.color }));
             try {
                 const gasUrl = _pkgGasUrl();
@@ -12360,10 +12397,13 @@
                 statusEl.style.color = '#16a34a';
                 statusEl.textContent = '✓ ' + (res.deletedCount || items.length) + '건 삭제했습니다.';
                 renderPkgNewList();
+                busyOk = true; busyMsg = '✓ ' + (res.deletedCount || items.length) + '건 삭제 반영 완료';
             } catch (e) {
                 statusEl.style.color = '#dc2626';
                 statusEl.textContent = '오류: ' + e.message;
+                busyMsg = '삭제 실패: ' + e.message;
             } finally {
+                busyEnd(busyOk, busyMsg);
                 btn.innerHTML = btnOrigHtml;
                 btn.disabled = _pkgNewSelected.size === 0;
                 btn.style.opacity = _pkgNewSelected.size === 0 ? '.4' : '1';
@@ -12377,7 +12417,9 @@
             const btnOrigHtml = btn.innerHTML;
             btn.disabled = true;
             btn.style.opacity = '1';
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 확인 처리 중...';
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 반영 중...';
+            const busyEnd = _pkgBusyStart(list.length + '건 확인 처리');
+            let busyOk = false, busyMsg = '';
             const items = list.map(it => ({ code: it.code, round: it.round, color: it.color }));
             const today = new Date();
             const dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
@@ -12404,9 +12446,12 @@
                 _pkgNewSelected = new Set();
                 updateKPIs();
                 renderPkgNewList();
+                busyOk = true; busyMsg = '✓ ' + items.length + '건 확인 반영 완료';
             } catch (e) {
+                busyMsg = '확인 반영 실패: ' + e.message;
                 alert('확인 처리 중 오류: ' + e.message);
             } finally {
+                busyEnd(busyOk, busyMsg);
                 btn.innerHTML = btnOrigHtml;
                 btn.disabled = _pkgNewSelected.size === 0;
                 btn.style.opacity = _pkgNewSelected.size === 0 ? '.4' : '1';
