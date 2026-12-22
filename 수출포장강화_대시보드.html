@@ -13312,11 +13312,30 @@
             return isNaN(d.getTime()) ? '기록 없음' :
                 `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
         }
+        // 구글시트 "관리자용분류시트" I2/I3에서 받아온 분류(수주)/분류(입고) 마지막 실행
+        // 시각(요청, 2026-12-22) — 이 브라우저에서 업로드한 기록(localStorage)만 보여주면
+        // 구글시트 메뉴로 직접 분류했거나 다른 PC에서 업로드한 경우를 놓치므로, 두 기록 중
+        // 더 최근 것을 고른다.
+        let _pkgSheetClassifyMeta = null; // { sunjuLastRun, ipgoLastRun } (ISO 문자열 또는 null)
+        function _pkgApplySheetClassifyMeta(meta) {
+            _pkgSheetClassifyMeta = meta || null;
+            _pkgRefreshClassifyTimestampLabel();
+        }
+        function _pkgLatestClassifyTimestamp(localIso, sheetIso) {
+            const localMs = localIso ? new Date(localIso).getTime() : NaN;
+            const sheetMs = sheetIso ? new Date(sheetIso).getTime() : NaN;
+            if (isNaN(localMs) && isNaN(sheetMs)) return null;
+            if (isNaN(localMs)) return sheetIso;
+            if (isNaN(sheetMs)) return localIso;
+            return localMs >= sheetMs ? localIso : sheetIso;
+        }
         function _pkgRefreshClassifyTimestampLabel() {
             const sunjuEl = document.getElementById('pkgClassifySunjuLastSyncLabel');
-            if (sunjuEl) sunjuEl.textContent = _pkgFormatClassifyTimestamp(localStorage.getItem(PKG_CLASSIFY_LAST_UPDATE_KEYS.sunju));
+            if (sunjuEl) sunjuEl.textContent = _pkgFormatClassifyTimestamp(_pkgLatestClassifyTimestamp(
+                localStorage.getItem(PKG_CLASSIFY_LAST_UPDATE_KEYS.sunju), _pkgSheetClassifyMeta && _pkgSheetClassifyMeta.sunjuLastRun));
             const ipgoEl = document.getElementById('pkgClassifyIpgoLastSyncLabel');
-            if (ipgoEl) ipgoEl.textContent = _pkgFormatClassifyTimestamp(localStorage.getItem(PKG_CLASSIFY_LAST_UPDATE_KEYS.ipgo));
+            if (ipgoEl) ipgoEl.textContent = _pkgFormatClassifyTimestamp(_pkgLatestClassifyTimestamp(
+                localStorage.getItem(PKG_CLASSIFY_LAST_UPDATE_KEYS.ipgo), _pkgSheetClassifyMeta && _pkgSheetClassifyMeta.ipgoLastRun));
         }
         function _pkgMarkClassifyUpdated(kind) {
             const key = PKG_CLASSIFY_LAST_UPDATE_KEYS[kind];
