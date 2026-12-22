@@ -2722,6 +2722,11 @@
                                     }
                                 }
                             }
+                            // 분류(수주)/분류(입고) 마지막 실행 시각(요청, 2026-12-22) — 구글시트
+                            // "관리자용분류시트" I2/I3에 적힌 시각(_classifyMeta)이 이번 응답에
+                            // 같이 실려온다. 이 브라우저의 localStorage 기록과 비교해 더 최근
+                            // 쪽을 사이드바에 보여준다(_pkgApplySheetClassifyMeta 참고).
+                            if (jsonObj._classifyMeta) _pkgApplySheetClassifyMeta(jsonObj._classifyMeta);
                         } else if (Array.isArray(jsonObj)) {
                             Object.keys(datasetMap).forEach(k => {
                                 if (k.startsWith('sheet_')) delete datasetMap[k];
