@@ -5654,7 +5654,8 @@
             return {
                 cat: (cat && cat !== '미지정') ? cat : '',
                 ptype: spec ? (spec.productType || '') : '',
-                peType: spec ? (spec.peType || '') : ''
+                peType: spec ? (spec.peType || '') : '',
+                name: spec ? (spec.itemName || '') : ''
             };
         }
         function _pkgMrOnCodeInput(id) {
@@ -5669,6 +5670,10 @@
             if (found.ptype && !ptypeSel.value) ptypeSel.value = found.ptype;
             const peSel = row.querySelector('.pkg-mr-petype');
             if (found.peType && !peSel.value) peSel.value = found.peType;
+            // 단품명칭(요청, 2026-12-22) — 기존 코드면 상세스펙에 저장된 명칭을 자동으로
+            // 채워준다. 이미 사람이 입력해둔 값은 덮어쓰지 않는다(다른 자동완성 칸과 동일).
+            const nameInput = row.querySelector('.pkg-mr-name');
+            if (found.name && nameInput && !nameInput.value) nameInput.value = found.name;
         }
         // 제품종류를 고르면, 기존 단일 품목수정창과 같은 자동 산정 규칙(_pkgAutoPeTypeFor)
         // 으로 PE폼유형을 추천해 채운다 — 이미 사람이 직접 고른 값이 있으면 덮어쓰지 않는다.
