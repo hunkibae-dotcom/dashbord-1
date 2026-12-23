@@ -12609,22 +12609,25 @@
                     _pkgBulkPatchLocal(it => { it.regDate = regDate; it.regDateRaw = regDate; });
                 }
 
-                // 상차 준비완료 일괄 변경(요청, 2026-10-28; 미완료로 되돌리는 것도
-                // 일괄 가능하게 3단 버튼으로 확장 — 요청, 2026-12-17). 상태변경으로
-                // "수출 현황" 행이 지워지기 전에 먼저 반영한다. 품목마다 기존 비고
-                // 내용은 그대로 두고 "상차 준비완료" 문구만 추가/제거한다
-                // (_pkgNoteWithShipReady).
-                if (shipReadyChange !== null) {
+                // 특이사항 일괄 변경(요청, 2026-12-23) + 상차 준비완료 일괄 변경(요청,
+                // 2026-10-28; 미완료로 되돌리는 것도 일괄 가능하게 3단 버튼으로 확장 —
+                // 요청, 2026-12-17). 상태변경으로 "수출 현황" 행이 지워지기 전에 먼저
+                // 반영한다. 특이사항을 입력했으면 그 글자로 비고를 덮어쓰고, 비워뒀으면
+                // 품목마다 기존 비고 내용을 그대로 기준으로 삼는다 — 그 위에 "상차
+                // 준비완료" 문구만 추가/제거한다(_pkgNoteWithShipReady).
+                if (shipReadyChange !== null || noteRaw) {
                     const noteItems = _pkgBulkItems.map(it => {
                         const rowItem = (window._pkgRowMap && window._pkgRowMap[it.key]) || {};
-                        return { code: it.code, round: it.round, color: it.color, note: _pkgNoteWithShipReady((rowItem.note || '').toString().trim(), shipReadyChange) };
+                        const baseNote = noteRaw || (rowItem.note || '').toString().trim();
+                        const finalNote = shipReadyChange !== null ? _pkgNoteWithShipReady(baseNote, shipReadyChange) : baseNote;
+                        return { code: it.code, round: it.round, color: it.color, note: finalNote };
                     });
                     const res = await fetch(gasUrl, {
                         method: 'POST',
                         body: JSON.stringify({ action: 'pkgUpdateNoteBatch', items: noteItems }),
                         signal: AbortSignal.timeout(60000)
                     }).then(r => r.json());
-                    if (_pkgIsGasError(res)) throw new Error((res && res.message) || '상차 준비완료 반영 실패');
+                    if (_pkgIsGasError(res)) throw new Error((res && res.message) || '특이사항/상차 준비완료 반영 실패');
                     // 품목마다 비고 내용이 서로 달라서(기존 내용 보존) 공용 헬퍼 대신
                     // 각자의 계산된 note를 그대로 적용한다.
                     const noteByTuple = {};
