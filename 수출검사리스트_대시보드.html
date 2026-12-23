@@ -4785,6 +4785,11 @@ async function _tblApplyBulkEdit() {
       if (item.source === 'archive') { blockingSkipped++; }
       else { item.블로킹 = blocking; _saveMiOverride(_miKey(item), { 블로킹: blocking }); _postMiSync(item, { action: 'updateBlocking', blocking: blocking }); }
     }
+    if (noteVal) {
+      item.비고 = noteVal;
+      _saveMiOverride(_miKey(item), { 비고: noteVal });
+      _postMiSync(item, { action: 'updateNote', note: noteVal });
+    }
   });
 
   resultEl.textContent = `${items.length}개 품목에 반영을 요청했습니다. 시트 반영은 몇 초 정도 걸릴 수 있습니다.`
