@@ -4562,6 +4562,7 @@ function openTblBulkEditModal() {
   _tblBulkMigrateTarget = null;
   _tblBulkBlocking = null;
   document.getElementById('tblBulkDateInput').value = '';
+  document.getElementById('tblBulkNoteInput').value = '';
   document.getElementById('tblBulkResult').textContent = '';
   document.getElementById('tblBulkCount').textContent = _tblBulkTargetKeys.length + '개 품목 선택됨';
   _tblBulkStatusOpenGroup = null;
@@ -4751,8 +4752,9 @@ async function _tblApplyBulkEdit() {
   const status = _tblBulkStatus;
   const dateVal = (document.getElementById('tblBulkDateInput').value || '').trim();
   const blocking = _tblBulkBlocking;
+  const noteVal = (document.getElementById('tblBulkNoteInput').value || '').trim();
   const resultEl = document.getElementById('tblBulkResult');
-  if (!status && !dateVal && !blocking) { resultEl.textContent = '진행상태, 검사완료일, 블로킹 중 하나는 선택해주세요.'; return; }
+  if (!status && !dateVal && !blocking && !noteVal) { resultEl.textContent = '진행상태, 검사완료일, 블로킹, 특이사항 중 하나는 선택해주세요.'; return; }
 
   const items = _tblBulkTargetKeys.map(k => window._mItemByMiKey && window._mItemByMiKey[k]).filter(Boolean);
   if (!items.length) { resultEl.textContent = '선택된 품목을 찾을 수 없습니다.'; return; }
