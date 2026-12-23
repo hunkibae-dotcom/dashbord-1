@@ -12525,8 +12525,9 @@
             const peTypeRaw = (document.getElementById('pkgBulkPeType').value || '').trim();
             const shipReadyChange = _pkgBulkShipReady; // null=변경 안 함, true/false=일괄 적용
             const newRoundRaw = (document.getElementById('pkgBulkRoundInput').value || '').trim();
-            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && shipReadyChange === null && !newRoundRaw) {
-                fb.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명 중 하나는 바꿔야 합니다.'; fb.style.color = '#dc2626';
+            const noteRaw = (document.getElementById('pkgBulkNoteInput').value || '').trim();
+            if (!_pkgBulkStatus && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && shipReadyChange === null && !newRoundRaw && !noteRaw) {
+                fb.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명·특이사항 중 하나는 바꿔야 합니다.'; fb.style.color = '#dc2626';
                 return;
             }
 
