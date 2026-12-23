@@ -19964,6 +19964,15 @@ async function peExportOrderXlsx(ordNo, meta, items) {
             </div>
         </div>
 
+        <!-- 특이사항 일괄 변경(요청, 2026-12-23) — 입력하면 선택한 품목 전체의 비고란을
+             이 글자로 덮어쓴다(사진은 품목별로 달라서 일괄수정에선 뺀다). 위 상차 준비완료
+             토글을 같이 켰으면, 이 글자를 기준으로 "상차 준비완료" 문구만 추가/제거한다. -->
+        <div style="margin-bottom:10px;">
+            <div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.04em;margin-bottom:8px;">특이사항 (전체 동일 적용, 비워두면 변경 안 함)</div>
+            <textarea id="pkgBulkNoteInput" rows="2" placeholder="특이사항을 입력하세요 (시트 비고란에 저장됩니다)"
+                style="width:100%;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:13.5px;color:#1e293b;outline:none;box-sizing:border-box;resize:vertical;font-family:inherit;"></textarea>
+        </div>
+
         <div id="pkgBulkFeedback" style="font-size:12.5px;font-weight:700;text-align:center;min-height:16px;margin:12px 0;"></div>
         <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #f1f5f9;padding-top:16px;">
             <button onclick="pkgOpenRework('재투입','bulk')" style="padding:9px 16px;border-radius:8px;border:1px solid #fcd34d;background:#fffbeb;color:#b45309;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" title="실재고에서 빼고 수출 현황을 생산중으로"><i class="fa-solid fa-arrow-rotate-left"></i> 재투입</button>
