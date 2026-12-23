@@ -4484,6 +4484,7 @@
         _pkgSetDateFieldMode('sfBulkArriveDate', 'sfBulkArriveDateModeBtn', '');
         document.getElementById('sfBulkPallet').value = '';
         document.getElementById('sfBulkPeType').value = '';
+        document.getElementById('sfBulkNoteInput').value = '';
         _sfSetBulkShipReady(null);
         document.getElementById('sfBulkResult').textContent = '';
         // 수주건명 변경 칸도 지난번 입력이 남아있지 않게 매번 닫힌 채로 리셋(PC 웹과 동일).
@@ -4596,10 +4597,11 @@
         const peTypeRaw = (document.getElementById('sfBulkPeType').value || '').trim();
         const shipReadyChange = _sfBulkShipReady; // null=변경 안 함, true/false=일괄 적용
         const newRoundRaw = (document.getElementById('sfBulkRoundInput').value || '').trim();
+        const noteRaw = (document.getElementById('sfBulkNoteInput').value || '').trim();
         const resultEl = document.getElementById('sfBulkResult');
         resultEl.textContent = '';
-        if (!status && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && shipReadyChange === null && !newRoundRaw) {
-            resultEl.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명 중 하나는 바꿔야 합니다.';
+        if (!status && !shipDate && !dueDate && !arriveDate && !regDate && !palletRaw && !peTypeRaw && shipReadyChange === null && !newRoundRaw && !noteRaw) {
+            resultEl.textContent = '진행상태·납기일·상차일·입고일·포장완료일·적재번호·PE폼 유형·상차 준비완료·수주건명·특이사항 중 하나는 바꿔야 합니다.';
             return;
         }
         const items = (window._srLastDeduped || []).filter(d => _sfSelected.has(_sfItemKey(d)));
@@ -4652,12 +4654,18 @@
                 items.forEach(it => { it.regDate = regDate; });
             }
 
-            // 상차 준비완료 — 품목마다 기존 비고는 그대로 두고 문구만 추가/제거, 상태변경으로
-            // 행이 지워지기 전에 먼저 반영(미완료로 되돌리는 것도 가능, 요청 2026-12-17).
-            if (shipReadyChange !== null) {
-                const noteItems = items.map(it => ({ code: it.code, round: it.round, color: it.color, note: _pkgNoteWithShipReady((it.memo || '').toString().trim(), shipReadyChange) }));
+            // 특이사항 일괄 변경(요청, 2026-12-23) + 상차 준비완료 — 특이사항을
+            // 입력했으면 그 글자로 비고를 덮어쓰고, 비워뒀으면 품목마다 기존 비고
+            // 내용을 그대로 기준으로 삼는다 — 그 위에 "상차 준비완료" 문구만
+            // 추가/제거한다(상태변경으로 행이 지워지기 전에 먼저 반영).
+            if (shipReadyChange !== null || noteRaw) {
+                const noteItems = items.map(it => {
+                    const baseNote = noteRaw || (it.memo || '').toString().trim();
+                    const finalNote = shipReadyChange !== null ? _pkgNoteWithShipReady(baseNote, shipReadyChange) : baseNote;
+                    return { code: it.code, round: it.round, color: it.color, note: finalNote };
+                });
                 const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'pkgUpdateNoteBatch', items: noteItems }), signal: AbortSignal.timeout(60000) }).then(r => r.json());
-                if (_sfIsGasError(res)) throw new Error((res && res.message) || '상차 준비완료 반영 실패');
+                if (_sfIsGasError(res)) throw new Error((res && res.message) || '특이사항/상차 준비완료 반영 실패');
                 const noteByKey = {}; noteItems.forEach(ni => { noteByKey[ni.code.toUpperCase() + '|' + ni.round + '|' + (ni.color||'')] = ni.note; });
                 items.forEach(it => { it.memo = noteByKey[(it.code||'').toUpperCase() + '|' + it.round + '|' + (it.color||'')]; });
             }
@@ -8584,6 +8592,13 @@
         <button type="button" id="sfBulkShipReadyBtnTrue" onclick="_sfSetBulkShipReady(true)" style="flex:1;border:none;border-radius:7px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;color:var(--text-sub);">완료로 변경</button>
         <button type="button" id="sfBulkShipReadyBtnFalse" onclick="_sfSetBulkShipReady(false)" style="flex:1;border:none;border-radius:7px;padding:8px 4px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;color:var(--text-sub);">미완료로 변경</button>
       </div>
+    </div>
+
+    <!-- 특이사항 일괄 변경(요청, 2026-12-23, PC 웹과 동일) — 입력하면 선택한 품목 전체의
+         비고란을 이 글자로 덮어쓴다(사진은 품목별로 달라서 일괄수정에선 뺀다). -->
+    <div style="margin-bottom:16px;">
+      <div style="font-size:11px;font-weight:700;color:var(--text-sub);letter-spacing:.04em;margin-bottom:8px;">특이사항 (비워두면 변경 안 함)</div>
+      <textarea id="sfBulkNoteInput" rows="2" placeholder="특이사항을 입력하세요 (시트 비고란에 저장됩니다)" style="width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:11px 14px;font-size:13.5px;outline:none;box-sizing:border-box;resize:vertical;font-family:inherit;"></textarea>
     </div>
 
     <div id="sfBulkResult" style="font-size:12px;font-weight:600;color:var(--text-sub);text-align:center;min-height:16px;margin-bottom:10px;"></div>
