@@ -13286,6 +13286,9 @@ function qcNotifyRender() {
       const facLabel = d.공장 === 'cj1' ? '충주1' : '충주2';
       const facCls = d.공장 === 'cj1' ? 'bg-sky-50 text-sky-600' : 'bg-orange-50 text-orange-600';
       const tagsHtml = (d.변경태그 || []).map(t => `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${QC_TAG_CLS[t] || ''}">${QC_TAG_LABELS[t] || t}</span>`).join(' ');
+      // "신규 차수 추가됨" 배지(요청, 2026-12-29) — 등록 탭에서 빼는 대신 여기서
+      // 눈에 띄게 보여준다(등록 탭의 신규 배지와 같은 색).
+      const roundAddTagHtml = d.신규 ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-50 text-amber-600">신규 차수 추가됨</span>' : '';
       // 납기/포장/BOM이 바뀐 거라면 하단에 "원래 → 변경"을 같이 보여준다(요청, 2026-10-22:
       // "납기변경이면 하단에 원래의 납기일써놓고 > 변경된납기일 이렇게 기재를해야해").
       const cf = d.변경이전값 || {};
@@ -13501,7 +13504,9 @@ function _qcNewKey(d) {
   return d.공장 + '|' + d.건명 + '|' + d.단품코드 + '|' + (d.색상 || '');
 }
 function _qcNewItems() {
-  const items = allData.filter(d => d.신규);
+  // 차수추가됨은 이제 확인 탭 전용이라(요청, 2026-12-29) 등록 탭(이 목록)에서는 뺀다 —
+  // _qcNewIsRoundAdd가 아래쪽에서 정의되지만 함수 선언이라 호이스팅되어 여기서도 쓸 수 있다.
+  const items = allData.filter(d => d.신규 && !_qcNewIsRoundAdd(d));
   return _qcNewFac === 'all' ? items : items.filter(d => d.공장 === _qcNewFac);
 }
 
