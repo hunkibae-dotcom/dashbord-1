@@ -13508,17 +13508,29 @@ function _qcNewItems() {
 // 검사완료 리스트(archiveRows)에 있지만, 진행중 리스트에 검사완료로 남아있는 행도
 // 같이 본다(자기 자신은 제외). 기준은 단품코드+색상이 둘 다 같아야 한다(요청, 2026-12-18:
 // "과거 검사이력기준은 단품코드와 색상이 일치해야해") — 대소문자·앞뒤 공백은 무시.
+// 기준 추가(요청, 2026-12-29: "단품코드와 색상을 검사한 이력이있는 항목이아닌, 해당
+// 건명(차수제외 국가명만)과 단품코드, 색상이 동일한 항목을 과거에 검사하였는가") —
+// 단품코드+색상만 같으면 전부 "과거 검사완료"로 잡히던 걸, 건명 맨 앞 거래처코드(국가,
+// 예: "FAM-110-2" → "FAM")까지 같아야 매칭되게 좁힌다. 국가코드 추출은 보고서의
+// _rpCountryLabel과 같은 방식(건명을 "-"로 나눈 첫 토큰)을 그대로 쓴다.
 function _qcHistIso(s) {
   const d = parseKDate(s);
   return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+}
+function _qcRoundBuildPrefix(round) {
+  return (round || '').split('-')[0].trim().toUpperCase();
+}
+function _qcHistKey(d) {
+  const code = (d.단품코드 || '').trim();
+  if (!code) return '';
+  return code.toUpperCase() + '|' + (d.색상 || '').trim().toUpperCase() + '|' + _qcRoundBuildPrefix(d.건명);
 }
 function _qcInspectHistoryIndex() {
   const map = new Map();
   const add = d => {
     if (!d || d.검사 !== '검사' || !parseKDate(d.검사일)) return;
-    const code = (d.단품코드 || '').trim();
-    const hkey = code.toUpperCase() + '|' + (d.색상 || '').trim().toUpperCase();
-    if (!code) return;
+    const hkey = _qcHistKey(d);
+    if (!hkey) return;
     if (!map.has(hkey)) map.set(hkey, []);
     map.get(hkey).push(d);
   };
@@ -13529,7 +13541,7 @@ function _qcInspectHistoryIndex() {
 }
 // 최근 검사일 순(맨 앞 = 마지막으로 검사한 기록)
 function _qcInspectHistoryFor(d, idx) {
-  const hkey = (d.단품코드 || '').trim().toUpperCase() + '|' + (d.색상 || '').trim().toUpperCase();
+  const hkey = _qcHistKey(d);
   return ((idx || _qcInspectHistoryIndex()).get(hkey) || []).filter(h => h !== d);
 }
 function _qcNewIsRoundAdd(d) { return (d.비고 || '').includes('차수'); }
