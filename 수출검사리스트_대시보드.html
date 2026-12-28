@@ -13343,9 +13343,14 @@ function _qcNotifyUpdateSelUi() {
   if (btn) btn.disabled = _qcNotifySelected.size === 0;
 }
 // "확인 처리" — 선택한 품목의 납기일/포장일/BOM확정 보라색(#9900ff) 칸을 실제 구글시트에서
-// 검정으로 되돌리고, 신규였다면 비고의 "신규" 마커도 같이 지운다(요청, 2026-10-22).
+// 검정으로 되돌린다(요청, 2026-10-22). 순수 "신규" 품목은 d.신규를 그대로 둬서, 아직
+// 등록 전인 품목이 등록 탭에서 계속 보이게 한다 — 이 둘은 일부러 분리된 액션이다.
+// 단, "신규 차수 추가됨"(요청, 2026-12-29: 등록 탭이 아니라 이 탭에서만 보이도록 변경)
+// 품목은 이제 등록 탭에 아예 뜨지 않아 거기서 비고의 "신규 차수 추가됨" 마커를 지울
+// 방법이 없으므로, 이 탭의 확인 처리에서 변경태그 확인(ackChangeNotices)과 함께
+// confirmNewItems도 같이 호출해 마커까지 지운다(사용자 확인, 2026-12-29).
 async function qcNotifyConfirmSelected() {
-  const selected = allData.filter(d => d.변경태그 && d.변경태그.length && _qcNotifySelected.has(_qcNewKey(d)));
+  const selected = allData.filter(d => (d.신규 || (d.변경태그 && d.변경태그.length)) && _qcNotifySelected.has(_qcNewKey(d)));
   if (!selected.length) return;
   const statusEl = document.getElementById('qcNotifyStatus');
   const btn = document.getElementById('qcNotifyOkBtn');
@@ -13359,16 +13364,27 @@ async function qcNotifyConfirmSelected() {
     for (const fac of ['cj1', 'cj2']) {
       if (!byFac[fac].length) continue;
       const url = _gasUrlForFactory(fac);
-      const items = byFac[fac].map(d => ({ round: d.건명, code: d.단품코드, color: d.색상, qty: String(d.수량 || '') }));
-      const res = await fetch(url, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'ackChangeNotices', items: items }),
-        signal: AbortSignal.timeout(60000)
-      }).then(r => r.json());
-      if (res.status !== 'success') throw new Error(res.message || (fac + ' 확인 처리 실패'));
-      // 확인탭 "확인 처리"는 등록탭의 "신규" 상태를 건드리지 않는다(요청, 2026-10-22) —
-      // d.신규는 그대로 둬서, 아직 등록 전인 신규 품목이 등록탭에서 계속 보이게 한다.
-      byFac[fac].forEach(d => { d.변경태그 = []; });
+      const tagTargets = byFac[fac].filter(d => d.변경태그 && d.변경태그.length);
+      const roundAddTargets = byFac[fac].filter(d => d.신규);
+      if (tagTargets.length) {
+        const items = tagTargets.map(d => ({ round: d.건명, code: d.단품코드, color: d.색상, qty: String(d.수량 || '') }));
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'ackChangeNotices', items: items }),
+          signal: AbortSignal.timeout(60000)
+        }).then(r => r.json());
+        if (res.status !== 'success') throw new Error(res.message || (fac + ' 확인 처리 실패'));
+      }
+      if (roundAddTargets.length) {
+        const items = roundAddTargets.map(d => ({ round: d.건명, code: d.단품코드, color: d.색상, qty: String(d.수량 || '') }));
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'confirmNewItems', items: items }),
+          signal: AbortSignal.timeout(60000)
+        }).then(r => r.json());
+        if (res.status !== 'success') throw new Error(res.message || (fac + ' 차수추가 확인 처리 실패'));
+      }
+      byFac[fac].forEach(d => { d.변경태그 = []; if (d.신규) d.신규 = false; });
     }
     _qcNotifySelected = new Set();
     statusEl.style.color = '#16a34a';
