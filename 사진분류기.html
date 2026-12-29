@@ -339,7 +339,7 @@ function psRender() {
   const q = document.getElementById('psSearch').value.trim().toLowerCase();
   let list = ps.files;
   if (ps.stage === '분류완료' && ps.kind !== 'all') list = list.filter(f => f.kind === ps.kind);
-  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '')).toLowerCase().includes(q));
+  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '') + ' ' + (f.memo || '')).toLowerCase().includes(q));
 
   const st = document.getElementById('psStatus');
   st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
@@ -610,6 +610,7 @@ async function psPumpThumbs() {
 
 async function psView(id) {
   const f = ps.files.find(x => x.id === id);
+  ps.viewId = id;
   const ov = document.getElementById('viewOv');
   document.getElementById('viewImg').src = ps.thumbs[id] || '';
   document.getElementById('viewCap').textContent = (f ? f.name : '') + ' — 크게 불러오는 중…';
