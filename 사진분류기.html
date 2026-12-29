@@ -74,6 +74,18 @@
   .viewer img { max-width:92vw; max-height:80vh; border-radius:10px; display:block; margin:0 auto; background:#fff; }
   .viewer .cap { color:#fff; text-align:center; margin-top:10px; font-size:14px; font-weight:700; }
 
+  /* 다운로드 */
+  .dl-btn { padding:7px 14px; border-radius:10px; border:none; background:var(--blue); color:#fff; font-size:13px; font-weight:800; cursor:pointer; }
+  .dl-sec { margin:12px 0 6px; font-size:12px; font-weight:800; color:var(--label); }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; }
+  .seg button { flex:1; min-width:70px; padding:8px 6px; border-radius:9px; border:1px solid var(--border); background:var(--panel); font-size:13px; font-weight:700; color:var(--sub); cursor:pointer; }
+  .seg button.on { background:#111; border-color:#111; color:#fff; }
+  .seg button:disabled { opacity:.4; cursor:not-allowed; }
+  .dates { display:flex; gap:6px; align-items:center; margin-top:6px; font-size:13px; color:var(--sub); }
+  .dates input { flex:1; padding:7px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
+  .dl-sum { margin-top:14px; padding:10px 12px; background:#F1F5F9; border-radius:10px; font-size:13px; font-weight:700; }
+  .dl-note { font-size:11.5px; color:var(--sub); margin-top:6px; line-height:1.5; }
+
   @media (max-width:640px) {
     header { padding:12px 14px; } header h1 { font-size:18px; }
     main { padding:14px 12px 60px; }
@@ -114,6 +126,7 @@
     <button class="chip kind-only" data-kind="검사사진" onclick="psSetKind('검사사진')">검사사진<span class="cnt"></span></button>
     <button class="chip kind-only" data-kind="포장사진" onclick="psSetKind('포장사진')">포장사진<span class="cnt"></span></button>
     <input class="search" id="psSearch" placeholder="이름으로 찾기 (예: MCIFAD)" oninput="psRender()">
+    <button class="dl-btn kind-only" onclick="dlOpen()"><i class="fa-solid fa-download"></i> 다운로드</button>
   </div>
   <div class="status" id="psStatus"></div>
   <div class="grid" id="psGrid"></div>
@@ -128,6 +141,58 @@
     <div class="line" id="upSkip"></div>
     <div class="fail" id="upFail"></div>
     <div class="row-end"><button class="btn pri" id="upClose" onclick="psCloseUpload()" hidden>확인</button></div>
+  </div>
+</div>
+
+<!-- 다운로드 설정 -->
+<div class="overlay" id="dlOv">
+  <div class="box">
+    <h3><i class="fa-solid fa-download"></i> 분류완료 사진 다운로드</h3>
+    <div class="dl-sec">공장</div>
+    <div class="seg" id="dlFac">
+      <button data-v="1" onclick="dlSet('fac','1')">1공장</button>
+      <button data-v="2" onclick="dlSet('fac','2')">2공장</button>
+      <button data-v="all" onclick="dlSet('fac','all')">전체</button>
+    </div>
+    <div class="dl-sec">종류</div>
+    <div class="seg" id="dlKind">
+      <button data-v="all" onclick="dlSet('kind','all')">전체</button>
+      <button data-v="검사사진" onclick="dlSet('kind','검사사진')">검사사진</button>
+      <button data-v="포장사진" onclick="dlSet('kind','포장사진')">포장사진</button>
+    </div>
+    <div class="dl-sec">기간 (찍은 날짜 기준, 없으면 올린 날짜)</div>
+    <div class="seg" id="dlRange">
+      <button data-v="all" onclick="dlSet('range','all')">전체 기간</button>
+      <button data-v="pick" onclick="dlSet('range','pick')">날짜 지정</button>
+    </div>
+    <div class="dates" id="dlDates" style="display:none">
+      <input type="date" id="dlFrom" onchange="dlSummary()"> ~ <input type="date" id="dlTo" onchange="dlSummary()">
+    </div>
+    <div class="dl-sec">받는 방식</div>
+    <div class="seg" id="dlMode">
+      <button data-v="each" onclick="dlSet('mode','each')">한 장씩</button>
+      <button data-v="zip" onclick="dlSet('mode','zip')">압축파일(zip)</button>
+    </div>
+    <div class="dl-sum" id="dlSum">불러오는 중…</div>
+    <div class="dl-note" id="dlNote"></div>
+    <div class="row-end">
+      <button class="btn sec" onclick="document.getElementById('dlOv').classList.remove('show')">취소</button>
+      <button class="btn pri" id="dlGo" onclick="dlStart()">받기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 다운로드 진행 -->
+<div class="overlay" id="dlRunOv">
+  <div class="box">
+    <h3 id="dlRunTitle">받는 중…</h3>
+    <div class="prog"><div id="dlRunBar"></div></div>
+    <div class="line" id="dlRunLine"></div>
+    <div class="fail" id="dlRunFail"></div>
+    <div class="row-end">
+      <button class="btn sec" id="dlRunCancel" onclick="dl.cancel = true">중지</button>
+      <button class="btn pri" id="dlRunClose" onclick="document.getElementById('dlRunOv').classList.remove('show')" hidden>확인</button>
+    </div>
   </div>
 </div>
 
