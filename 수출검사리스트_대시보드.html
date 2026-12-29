@@ -6817,7 +6817,7 @@ function _rpPhotoBox(safeKey, side, sel, size) {
   const uploading = _rpPhotoUploadingKeys.has(safeKey + '|' + side);
   const spinnerSize = size >= 80 ? 16 : 11;
   return `
-    <div onclick="_rpPhotoBoxClick('${safeKey}','${side}')"${eff ? '' : emptyTitle} style="position:relative;width:${size}px;height:${size}px;border-radius:${size >= 80 ? 12 : 8}px;border:1.5px dashed var(--border);background:${eff ? 'none' : 'var(--icon-bg)'};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;margin:0 auto;">
+    <div onclick="_rpPhotoBoxClick('${safeKey}','${side}')" ondragover="_rpPhotoBoxDragOver(event)" ondragleave="_rpPhotoBoxDragLeave(event)" ondrop="_rpPhotoBoxDrop(event,'${safeKey}','${side}')"${eff ? '' : emptyTitle} style="position:relative;width:${size}px;height:${size}px;border-radius:${size >= 80 ? 12 : 8}px;border:1.5px dashed var(--border);background:${eff ? 'none' : 'var(--icon-bg)'};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;margin:0 auto;">
       ${eff ? `<img src="${eff.src}"${onerrAttr} style="width:100%;height:100%;object-fit:cover;">` : `<i class="fa-solid ${emptyIcon}" style="color:var(--label);font-size:${size >= 80 ? 22 : 14}px;"></i>`}
       ${uploading ? `<div style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#fff;">
         <i class="fa-solid fa-spinner fa-spin" style="font-size:${spinnerSize}px;"></i>
