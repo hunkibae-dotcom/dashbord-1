@@ -471,6 +471,183 @@ async function psUpload(fac, files) {
 }
 function psCloseUpload() { document.getElementById('upOv').classList.remove('show'); }
 
+// ── 다운로드 (분류완료) ─────────────────────────────────
+// 사진은 서버 스크립트(action=file)로 한 장씩 받아온다. 압축파일은 브라우저 안에서 만든다.
+// 압축파일이 너무 크면 브라우저 메모리가 버거워서 DL_ZIP_PART_MB 단위로 나눠 여러 개로 받는다.
+// 앱(F.WORK) 안에서는 앱의 "사진 저장" 기능(Android.saveBase64Image, jpg 전용)으로 한 장씩만 받는다.
+const DL_PARALLEL = 3;
+const DL_ZIP_PART_MB = 300;
+const dl = { fac: '1', kind: 'all', range: 'all', mode: 'each', cache: {}, picked: [], cancel: false, running: false };
+const inApp = !!(window.Android && typeof window.Android.saveBase64Image === 'function');
+
+function dlOpen() {
+  dl.fac = ps.fac; dl.kind = ps.kind;
+  if (inApp) dl.mode = 'each';
+  dl.cache = {};                         // 열 때마다 최신 목록으로
+  dlSyncUi();
+  document.getElementById('dlOv').classList.add('show');
+  dlSummary();
+}
+function dlSet(k, v) { dl[k] = v; dlSyncUi(); dlSummary(); }
+function dlSyncUi() {
+  ['fac', 'kind', 'range', 'mode'].forEach(k => {
+    const id = 'dl' + k[0].toUpperCase() + k.slice(1);
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === dl[k]));
+  });
+  document.getElementById('dlDates').style.display = dl.range === 'pick' ? 'flex' : 'none';
+  const zipBtn = document.querySelector('#dlMode button[data-v="zip"]');
+  zipBtn.disabled = inApp;
+}
+
+function dlDay(f) {
+  const m = String(f.taken || '').match(/^(\d{4}):(\d{2}):(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (!f.created) return '';
+  const d = new Date(f.created), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function dlSummary() {
+  const sum = document.getElementById('dlSum');
+  const go = document.getElementById('dlGo');
+  go.disabled = true;
+  sum.textContent = '불러오는 중…';
+  const key = dl.fac;
+  try {
+    if (!dl.cache[key]) dl.cache[key] = (await psGet({ action: 'list', stage: '분류완료', fac: key, kind: 'all' })).files;
+    if (key !== dl.fac) return;          // 그 사이 다른 공장을 눌렀으면 버린다
+    let list = dl.cache[key];
+    if (dl.kind !== 'all') list = list.filter(f => f.kind === dl.kind);
+    if (dl.range === 'pick') {
+      const from = document.getElementById('dlFrom').value, to = document.getElementById('dlTo').value;
+      list = list.filter(f => { const d = dlDay(f); return (!from || d >= from) && (!to || d <= to); });
+    }
+    dl.picked = list;
+    const mb = list.reduce((s, f) => s + (f.size || 0), 0) / 1048576;
+    const parts = dl.mode === 'zip' ? Math.max(1, Math.ceil(mb / DL_ZIP_PART_MB)) : 0;
+    const mins = Math.max(1, Math.round(list.length * 3 / DL_PARALLEL / 60));
+    sum.textContent = `${list.length}장 · 약 ${mb >= 1024 ? (mb / 1024).toFixed(1) + 'GB' : Math.round(mb) + 'MB'}`
+      + (parts > 1 ? ` · 압축파일 ${parts}개로 나눠 받음` : '')
+      + (list.length ? ` · 예상 ${mins}분 안팎` : '');
+    let note = '';
+    if (inApp) note = '앱에서는 한 장씩만 받을 수 있어요(휴대폰 "다운로드" 폴더에 저장). 압축파일은 PC에서 받아 주세요.';
+    else if (dl.mode === 'each' && list.length > 30) note = '처음 한 번은 브라우저가 "여러 파일 다운로드 허용"을 물어봐요 — 허용을 눌러 주세요. 장수가 많으면 압축파일이 편해요.';
+    else if (dl.mode === 'zip') note = '받는 동안 이 창을 닫지 마세요.';
+    document.getElementById('dlNote').textContent = note;
+    go.disabled = !list.length;
+  } catch (e) {
+    sum.textContent = '⚠ ' + e.message;
+  }
+}
+
+function dlSaveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function dlB64ToBlob(b64, mime) {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime || 'image/jpeg' });
+}
+function dlLoadJsZip() {
+  if (window.JSZip) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = ok; s.onerror = () => fail(new Error('압축 기능을 불러오지 못했어요(인터넷 연결 확인)'));
+    document.head.appendChild(s);
+  });
+}
+
+async function dlStart() {
+  if (dl.running || !dl.picked.length) return;
+  const list = dl.picked.slice();
+  const mode = inApp ? 'each' : dl.mode;
+  document.getElementById('dlOv').classList.remove('show');
+  dl.running = true; dl.cancel = false;
+  const bar = document.getElementById('dlRunBar'), line = document.getElementById('dlRunLine');
+  document.getElementById('dlRunTitle').textContent = mode === 'zip' ? '압축파일 만드는 중…' : '받는 중…';
+  document.getElementById('dlRunFail').innerHTML = '';
+  document.getElementById('dlRunCancel').hidden = false;
+  document.getElementById('dlRunClose').hidden = true;
+  document.getElementById('dlRunOv').classList.add('show');
+
+  const facLabel = dl.fac === 'all' ? '전체공장' : dl.fac + '공장';
+  const kindLabel = dl.kind === 'all' ? '전체' : dl.kind;
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  // 압축파일 안 폴더: 공장 전체면 "1공장/검사사진/", 한 공장이면 "검사사진/"
+  const pathOf = f => (dl.fac === 'all' ? f.fac + '공장/' : '') + f.kind + '/' + f.name;
+
+  // 압축파일 묶음 나누기(용량 기준)
+  const parts = [];
+  if (mode === 'zip') {
+    let cur = [], sz = 0;
+    list.forEach(f => {
+      if (cur.length && sz + (f.size || 0) > DL_ZIP_PART_MB * 1048576) { parts.push(cur); cur = []; sz = 0; }
+      cur.push(f); sz += f.size || 0;
+    });
+    if (cur.length) parts.push(cur);
+  }
+
+  let done = 0, ok = 0;
+  const fails = [];
+  const show = () => {
+    bar.style.width = (done / list.length * 100) + '%';
+    line.textContent = `${done} / ${list.length}장 받음` + (fails.length ? ` (실패 ${fails.length})` : '');
+  };
+  show();
+
+  // 한 묶음(files)을 DL_PARALLEL개씩 받아서 onFile로 넘긴다
+  async function fetchAll(files, onFile) {
+    const q = files.slice();
+    async function worker() {
+      while (q.length && !dl.cancel) {
+        const f = q.shift();
+        let err = null;
+        for (let t = 0; t < 2; t++) {
+          try { const j = await psGet({ action: 'file', id: f.id }, 180000); await onFile(f, j); err = null; break; }
+          catch (e) { err = e; }
+        }
+        if (err) fails.push(`${f.name}: ${err.message}`); else ok++;
+        done++; show();
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(DL_PARALLEL, files.length) }, worker));
+  }
+
+  try {
+    if (mode === 'zip') {
+      await dlLoadJsZip();
+      for (let i = 0; i < parts.length && !dl.cancel; i++) {
+        const zip = new JSZip();
+        await fetchAll(parts[i], (f, j) => { zip.file(pathOf(f), j.data, { base64: true, binary: true }); });
+        if (dl.cancel) break;
+        line.textContent = `압축파일 ${i + 1}/${parts.length} 만드는 중…`;
+        // jpg는 이미 압축돼 있어서 다시 압축해도 거의 안 줄어든다 → 그냥 담기만(빠름)
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        dlSaveBlob(blob, `사진분류_${facLabel}_${kindLabel}_${today}${parts.length > 1 ? `_${i + 1}of${parts.length}` : ''}.zip`);
+      }
+    } else {
+      await fetchAll(list, async (f, j) => {
+        const name = (dl.fac === 'all' ? f.fac + '공장 ' : '') + f.name;
+        if (inApp) window.Android.saveBase64Image('data:' + (j.mime || 'image/jpeg') + ';base64,' + j.data, name);
+        else { dlSaveBlob(dlB64ToBlob(j.data, j.mime), name); await new Promise(r => setTimeout(r, 250)); }
+      });
+    }
+  } catch (e) {
+    fails.push(e.message);
+  }
+
+  dl.running = false;
+  document.getElementById('dlRunTitle').textContent = dl.cancel ? `중지함 (${ok}장 받음)` : (fails.length ? `완료 (실패 ${fails.length}건)` : '다운로드 완료');
+  if (fails.length) document.getElementById('dlRunFail').innerHTML = fails.map(esc).join('<br>');
+  document.getElementById('dlRunCancel').hidden = true;
+  document.getElementById('dlRunClose').hidden = false;
+}
+
 // ── 설정 ───────────────────────────────────────────────
 function psOpenSettings() {
   document.getElementById('setUrl').value = psUrl();
