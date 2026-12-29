@@ -87,6 +87,12 @@
   .card .dragh:hover { opacity:1; }
   .card .dragh:active { cursor:grabbing; }
   @media (pointer:coarse) { .card .dragh { display:none; } }
+  /* 분류 실패 표시(요청, 2026-12-30: "분류 실패한거있으면 미분류탭에서 분류실패 확인필요라고 빨간글씨로") —
+     Claude가 분류를 못 한 사진은 미분류에 그대로 두고 메모를 "분류실패: 이유"로 달아 둔다. */
+  .card.failc { box-shadow:0 0 0 2px #DC2626; }
+  .card.failc.sel { box-shadow:0 0 0 3px var(--f1); }
+  .card .failtag { color:#DC2626; font-weight:800; font-size:12px; margin-top:2px; }
+  .card .failwhy { color:#DC2626; font-size:11px; }
   .selbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 12px; font-size:13px; }
   .selbar .n { font-weight:800; color:var(--f1); }
   .selbar .hint { color:var(--label); font-size:12px; }
@@ -326,6 +332,9 @@ function psRefresh() { psLoadCounts(); psLoadList(); }
 
 // ── 목록 그리기 ────────────────────────────────────────
 let psObserver = null;
+// 분류 실패 메모: GAS move(stage=미분류, 같은 공장, 이름 그대로)로 memo="분류실패: 이유"를 달아 둔 사진
+function psIsFail(f) { return /^분류실패/.test(String(f.memo || '')); }
+function psFailWhy(f) { return String(f.memo || '').replace(/^분류실패\s*[:：]?\s*/, '').trim(); }
 function psRender() {
   const q = document.getElementById('psSearch').value.trim().toLowerCase();
   let list = ps.files;
@@ -334,6 +343,8 @@ function psRender() {
 
   const st = document.getElementById('psStatus');
   st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
+  const failN = ps.stage === '미분류' ? list.filter(psIsFail).length : 0;
+  if (failN) st.innerHTML += ` <b style="color:#DC2626">· 분류실패 ${failN}장 — 확인필요</b>`;
 
   const grid = document.getElementById('psGrid');
   ps.view = list;   // 드래그 선택은 이 순서(화면에 보이는 순서) 기준으로 범위를 잡는다
@@ -347,11 +358,14 @@ function psRender() {
     const when = psWhen(f);
     const tags = (ps.stage === '분류완료' ? `<span class="tag k">${f.kind === '검사사진' ? '검' : '포'}</span>` : '');
     const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
-    return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}" data-id="${f.id}" data-idx="${i}">
+    const fail = ps.stage === '미분류' && psIsFail(f);
+    const failHtml = fail ? `<div class="failtag">⚠ 분류실패 확인필요</div>` +
+      (psFailWhy(f) ? `<div class="failwhy">${esc(psFailWhy(f))}</div>` : '') : '';
+    return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}${fail ? ' failc' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
       <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 끌어서 보고서로</div>
       <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
-      <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div></div>
+      <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div>${failHtml}</div>
     </div>`;
   }).join('');
 
