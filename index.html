@@ -257,6 +257,7 @@
         .fi-amber { background: linear-gradient(135deg, #E8590C, #FF9F1C); }
         .fi-red   { background: linear-gradient(135deg, #DC2626, #FB7185); }
         .fi-purple{ background: linear-gradient(135deg, #7C3AED, #C084FC); }
+        .fi-photo { background: linear-gradient(135deg, #0F766E, #2DD4BF); }
 
         .feat-txt { flex: 1; min-width: 0; }
         .feat-name { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 9px; }
@@ -724,6 +725,23 @@
             <div class="feat-arr">›</div>
         </div>
 
+        <!-- 사진 분류기 (요청, 2026-12-29: 앱 메뉴에도 추가) — 보고서처럼 중간 선택 화면
+             없이 탭 한 번에 바로 이동한다(연결된 스프레드시트가 없어서). -->
+        <div class="feat" onclick="goPhotoSorterDirect()" role="button">
+            <div class="feat-ico fi-photo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="15" rx="2"/>
+                    <circle cx="8.5" cy="10.5" r="1.8"/>
+                    <path d="M21 16l-5-5-9 9"/>
+                </svg>
+            </div>
+            <div class="feat-txt">
+                <div class="feat-name">사진 분류기</div>
+                <div class="feat-desc">공장별 검사·포장사진 업로드 및 분류 현황</div>
+            </div>
+            <div class="feat-arr">›</div>
+        </div>
+
         <!-- 앱 정보 -->
         <button class="app-info-btn" onclick="openAppInfo()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1055,6 +1073,13 @@ var MENUS = {
         },
         icoBg: 'linear-gradient(135deg,#7C3AED,#C084FC)',
         icoSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
+    },
+    photo: {
+        title: '사진 분류기',
+        dashboard: '사진분류기.html',
+        sheets: '',
+        icoBg: 'linear-gradient(135deg,#0F766E,#2DD4BF)',
+        icoSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="8.5" cy="10.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>'
     }
 };
 
@@ -1094,6 +1119,11 @@ function _navigate(url){
    goDashboard()와 같은 방식으로 이동한다(요청, 2026-12-10). */
 function goReportDirect(){
     _curMenu = 'report';
+    goDashboard();
+}
+
+function goPhotoSorterDirect(){
+    _curMenu = 'photo';
     goDashboard();
 }
 
