@@ -349,7 +349,7 @@ function psRender() {
     const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
     return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
-      <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 보고서로</div>
+      <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 끌어서 보고서로</div>
       <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
       <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div></div>
     </div>`;
@@ -504,8 +504,27 @@ gridEl.addEventListener('dragstart', e => {
   if (img) e.dataTransfer.setDragImage(img, 40, 40);
 });
 
+// 손잡이를 끌지 않고 그냥 누르면 아무 반응이 없어 헷갈린다(요청, 2026-12-30: "보고서로라는
+// 버튼 반응이없는데") — 사용법 안내를 잠깐 띄운다.
+function psToast(msg) {
+  let t = document.getElementById('psToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'psToast';
+    t.style.cssText = 'position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:99;background:rgba(15,23,42,.92);color:#fff;font-size:13px;font-weight:700;padding:11px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.3);transition:opacity .3s;max-width:90vw;text-align:center;line-height:1.5;pointer-events:none;';
+    document.body.appendChild(t);
+  }
+  t.innerHTML = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._h);
+  t._h = setTimeout(() => { t.style.opacity = '0'; }, 3500);
+}
+
 gridEl.addEventListener('click', e => {
-  if (e.target.closest('.dragh')) return;
+  if (e.target.closest('.dragh')) {
+    psToast('이 손잡이는 <b>누른 채로 끌어서</b> 쓰는 거예요.<br>옆에 띄운 품질검사 보고서 창의 <b>제품사진 / 포장완료 사진 칸</b>까지 끌어다 놓으세요.');
+    return;
+  }
   const card = e.target.closest('.card');
   if (!card) return;
   if (drag.suppressClick) { drag.suppressClick = false; return; }
