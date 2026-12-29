@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>공장별 사진 분류기</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  /* 공장별 사진 분류기 — 2026-12-29 신규
+     사진은 구글 드라이브 "사진 분류기" 폴더에 저장되고, 이 화면은 그 폴더를 보여주기만 한다.
+     실제 분류(이름 바꾸기·분류완료로 옮기기)는 Claude가 같은 서버 스크립트로 한다. */
+  :root {
+    --bg:#F8FAFC; --panel:#FFFFFF; --border:#E2E8F0; --text:#1E293B; --sub:#64748B; --label:#94A3B8;
+    --green:#16A34A; --blue:#0EA5E9; --f1:#2563EB; --f2:#D97706; --shadow:0 2px 12px rgba(0,0,0,.08);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Pretendard','Malgun Gothic',system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:16px 24px; background:var(--panel); border-bottom:3px solid #111; position:sticky; top:0; z-index:10; }
+  .logo { width:40px; height:40px; border-radius:9px; background:#111; color:#fff; font-weight:900; font-size:22px; display:flex; align-items:center; justify-content:center; }
+  header h1 { margin:0; font-size:22px; font-weight:800; flex:1; }
+  .icon-btn { border:1px solid var(--border); background:var(--panel); border-radius:10px; width:38px; height:38px; cursor:pointer; color:var(--sub); font-size:16px; }
+  .icon-btn:hover { color:var(--text); }
+  main { max-width:1280px; margin:0 auto; padding:20px 24px 60px; }
+
+  /* 공장 업로드 버튼 */
+  .upload-row { display:flex; gap:16px; flex-wrap:wrap; align-items:stretch; }
+  .fac-btn { min-width:150px; padding:14px 22px; border:3px solid #111; border-radius:14px; background:var(--panel); font-size:20px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .fac-btn small { font-size:12px; font-weight:600; color:var(--sub); }
+  .fac-btn:hover { background:#F1F5F9; }
+  .fac-btn.f1 i { color:var(--f1); } .fac-btn.f2 i { color:var(--f2); }
+  .drop-hint { flex:1; min-width:220px; border:2px dashed var(--border); border-radius:14px; display:flex; align-items:center; justify-content:center; color:var(--label); font-size:13px; text-align:center; padding:10px; }
+  body.dragging .drop-hint { border-color:var(--f1); color:var(--f1); background:#EFF6FF; }
+
+  /* 탭 */
+  .tabs { display:flex; gap:8px; margin:28px 0 12px; border-bottom:2px solid var(--border); }
+  .tab { padding:10px 18px; font-size:17px; font-weight:800; cursor:pointer; border:none; background:none; border-bottom:3px solid transparent; margin-bottom:-2px; color:var(--label); }
+  .tab.un.on { color:var(--green); border-color:var(--green); }
+  .tab.done.on { color:var(--blue); border-color:var(--blue); }
+  .tab .cnt { font-size:13px; font-weight:700; margin-left:4px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .chip { padding:6px 14px; border-radius:999px; border:1px solid var(--border); background:var(--panel); font-size:13px; font-weight:700; cursor:pointer; color:var(--sub); }
+  .chip.on { background:#111; color:#fff; border-color:#111; }
+  .chip .cnt { opacity:.75; margin-left:3px; }
+  .sep { width:1px; height:22px; background:var(--border); margin:0 4px; }
+  .search { margin-left:auto; padding:7px 12px; border:1px solid var(--border); border-radius:10px; font-size:13px; min-width:200px; }
+  .status { font-size:13px; color:var(--sub); margin:6px 0 12px; }
+
+  /* 사진 목록 */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; box-shadow:var(--shadow); cursor:pointer; }
+  .thumb { aspect-ratio:1/1; background:#E2E8F0; display:flex; align-items:center; justify-content:center; color:var(--label); font-size:22px; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .meta { padding:8px 10px; }
+  .meta .nm { font-size:13px; font-weight:700; word-break:break-all; }
+  .meta .sm { font-size:11px; color:var(--label); margin-top:2px; }
+  .tag { display:inline-block; font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; margin-right:4px; color:#fff; }
+  .tag.f1 { background:var(--f1); } .tag.f2 { background:var(--f2); }
+  .tag.k { background:#475569; }
+  .empty { padding:60px 0; text-align:center; color:var(--label); font-size:14px; }
+
+  /* 업로드 진행 / 미리보기 / 설정 창 */
+  .overlay { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .overlay.show { display:flex; }
+  .box { background:var(--panel); border-radius:16px; padding:22px; width:min(460px, 100%); box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  .box h3 { margin:0 0 12px; font-size:17px; }
+  .prog { height:10px; background:#E2E8F0; border-radius:999px; overflow:hidden; margin:12px 0 8px; }
+  .prog > div { height:100%; width:0; background:var(--f1); transition:width .2s; }
+  .box .line { font-size:13px; color:var(--sub); margin:4px 0; }
+  .box .fail { font-size:12px; color:#DC2626; max-height:120px; overflow:auto; }
+  .btn { padding:9px 16px; border-radius:10px; border:none; font-weight:700; cursor:pointer; font-size:14px; }
+  .btn.pri { background:#111; color:#fff; } .btn.sec { background:#F1F5F9; color:var(--text); }
+  .row-end { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+  .box input[type=text] { width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
+  .viewer img { max-width:92vw; max-height:80vh; border-radius:10px; display:block; margin:0 auto; background:#fff; }
+  .viewer .cap { color:#fff; text-align:center; margin-top:10px; font-size:14px; font-weight:700; }
+
+  @media (max-width:640px) {
+    header { padding:12px 14px; } header h1 { font-size:18px; }
+    main { padding:14px 12px 60px; }
+    .fac-btn { flex:1; min-width:0; font-size:18px; }
+    .drop-hint { display:none; }
+    .grid { grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; }
+    .search { margin-left:0; min-width:0; flex:1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">F</div>
+  <h1>공장별 사진 분류기</h1>
+  <button class="icon-btn" title="새로고침" onclick="psRefresh()"><i class="fa-solid fa-rotate"></i></button>
+  <button class="icon-btn" title="설정" onclick="psOpenSettings()"><i class="fa-solid fa-gear"></i></button>
+</header>
+
+<main>
+  <div class="upload-row">
+    <button class="fac-btn f1" onclick="psPick('1')"><span><i class="fa-solid fa-cloud-arrow-up"></i> 1공장</span><small>사진 올리기</small></button>
+    <button class="fac-btn f2" onclick="psPick('2')"><span><i class="fa-solid fa-cloud-arrow-up"></i> 2공장</span><small>사진 올리기</small></button>
+    <div class="drop-hint">공장 버튼을 누르고 사진을 고르세요 (Ctrl+A로 전체 선택 가능)<br>또는 사진을 여기로 끌어다 놓아도 돼요</div>
+  </div>
+  <input type="file" id="psFile" accept="image/*" multiple hidden>
+
+  <div class="tabs">
+    <button class="tab un on" id="tabUn" onclick="psSetStage('미분류')">미분류<span class="cnt" id="cntUn"></span></button>
+    <button class="tab done" id="tabDone" onclick="psSetStage('분류완료')">분류완료<span class="cnt" id="cntDone"></span></button>
+  </div>
+
+  <div class="bar">
+    <button class="chip" data-fac="1" onclick="psSetFac('1')">1공장<span class="cnt"></span></button>
+    <button class="chip" data-fac="2" onclick="psSetFac('2')">2공장<span class="cnt"></span></button>
+    <span class="sep kind-only"></span>
+    <button class="chip kind-only" data-kind="all" onclick="psSetKind('all')">전체</button>
+    <button class="chip kind-only" data-kind="검사사진" onclick="psSetKind('검사사진')">검사사진<span class="cnt"></span></button>
+    <button class="chip kind-only" data-kind="포장사진" onclick="psSetKind('포장사진')">포장사진<span class="cnt"></span></button>
+    <input class="search" id="psSearch" placeholder="이름으로 찾기 (예: MCIFAD)" oninput="psRender()">
+  </div>
+  <div class="status" id="psStatus"></div>
+  <div class="grid" id="psGrid"></div>
+</main>
+
+<!-- 업로드 진행 -->
+<div class="overlay" id="upOv">
+  <div class="box">
+    <h3 id="upTitle">업로드 중…</h3>
+    <div class="prog"><div id="upBar"></div></div>
+    <div class="line" id="upLine"></div>
+    <div class="line" id="upSkip"></div>
+    <div class="fail" id="upFail"></div>
+    <div class="row-end"><button class="btn pri" id="upClose" onclick="psCloseUpload()" hidden>확인</button></div>
+  </div>
+</div>
+
+<!-- 미리보기 -->
+<div class="overlay viewer" id="viewOv" onclick="this.classList.remove('show')">
+  <div><img id="viewImg" alt=""><div class="cap" id="viewCap"></div></div>
+</div>
+
+<!-- 설정 -->
+<div class="overlay" id="setOv">
+  <div class="box">
+    <h3>서버 주소 설정</h3>
+    <div class="line">구글 앱스스크립트 "사진 분류기" 웹 앱 주소(…/exec)를 붙여넣으세요.</div>
+    <input type="text" id="setUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="row-end">
+      <button class="btn sec" onclick="document.getElementById('setOv').classList.remove('show')">취소</button>
+      <button class="btn pri" onclick="psSaveSettings()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 배포 후 받은 웹 앱 주소를 여기에 넣는다. 비어 있으면 설정(톱니바퀴)에 저장한 값을 쓴다.
+const GAS_URL_PS_DEFAULT = '';
+const PS_UPLOAD_PARALLEL = 3;   // 동시에 올리는 장수 — 너무 많으면 구글 서버가 거절할 수 있다
+const PS_THUMB_BATCH = 20;      // 미리보기를 한 번에 받아오는 장수
+
+const ps = {
+  stage: '미분류', fac: '1', kind: 'all',
+  files: [], counts: null,
+  thumbs: {}, thumbWanted: new Set(), thumbBusy: 0, thumbRetry: {},
+  listSeq: 0
+};
+
+function psUrl() { return GAS_URL_PS_DEFAULT || localStorage.getItem('ps_gas_url') || ''; }
+
+async function psGet(params, timeout) {
+  const url = psUrl();
+  if (!url) throw new Error('서버 주소가 아직 설정되지 않았어요. 오른쪽 위 톱니바퀴에서 설정해 주세요.');
+  const res = await fetch(url + '?' + new URLSearchParams(params).toString(), { signal: AbortSignal.timeout(timeout || 60000) });
+  const j = await res.json();
+  if (j.status !== 'success') throw new Error(j.message || '서버 오류');
+  return j;
+}
+async function psPost(body, timeout) {
+  const res = await fetch(psUrl(), { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 120000) });
+  const j = await res.json();
+  if (j.status !== 'success') throw new Error(j.message || '서버 오류');
+  return j;
+}
+
+// ── 화면 상태 ──────────────────────────────────────────
+function psSetStage(stage) { ps.stage = stage; ps.kind = 'all'; psSyncUi(); psLoadList(); }
+function psSetFac(fac) { ps.fac = fac; psSyncUi(); psLoadList(); }
+function psSetKind(kind) { ps.kind = kind; psSyncUi(); psRender(); }
+
+function psSyncUi() {
+  document.getElementById('tabUn').classList.toggle('on', ps.stage === '미분류');
+  document.getElementById('tabDone').classList.toggle('on', ps.stage === '분류완료');
+  document.querySelectorAll('.chip[data-fac]').forEach(b => b.classList.toggle('on', b.dataset.fac === ps.fac));
+  document.querySelectorAll('.chip[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === ps.kind));
+  document.querySelectorAll('.kind-only').forEach(el => el.style.display = ps.stage === '분류완료' ? '' : 'none');
+  psRenderCounts();
+}
+
+function psRenderCounts() {
+  const c = ps.counts;
+  const set = (el, n) => { if (el) el.textContent = (n == null ? '' : n); };
+  if (!c) return;
+  const doneFac = f => (c.분류완료[f]['검사사진'] || 0) + (c.분류완료[f]['포장사진'] || 0);
+  set(document.getElementById('cntUn'), (c.미분류['1'] || 0) + (c.미분류['2'] || 0));
+  set(document.getElementById('cntDone'), doneFac('1') + doneFac('2'));
+  document.querySelectorAll('.chip[data-fac]').forEach(b => {
+    const f = b.dataset.fac;
+    set(b.querySelector('.cnt'), ps.stage === '미분류' ? c.미분류[f] : doneFac(f));
+  });
+  document.querySelectorAll('.chip[data-kind]').forEach(b => {
+    if (b.dataset.kind !== 'all') set(b.querySelector('.cnt'), c.분류완료[ps.fac][b.dataset.kind]);
+  });
+}
+
+async function psLoadCounts() {
+  try { ps.counts = (await psGet({ action: 'counts' })).counts; psRenderCounts(); } catch (e) { /* 목록 쪽에서 오류를 보여준다 */ }
+}
+
+async function psLoadList() {
+  const seq = ++ps.listSeq;
+  const st = document.getElementById('psStatus');
+  st.textContent = '불러오는 중…';
+  document.getElementById('psGrid').innerHTML = '';
+  try {
+    const j = await psGet({ action: 'list', stage: ps.stage, fac: ps.fac, kind: 'all' });
+    if (seq !== ps.listSeq) return;   // 그 사이 다른 탭을 눌렀으면 버린다
+    ps.files = j.files;
+    psRender();
+  } catch (e) {
+    if (seq !== ps.listSeq) return;
+    st.textContent = '⚠ ' + e.message;
+  }
+}
+
+function psRefresh() { psLoadCounts(); psLoadList(); }
+
+// ── 목록 그리기 ────────────────────────────────────────
+let psObserver = null;
+function psRender() {
+  const q = document.getElementById('psSearch').value.trim().toLowerCase();
+  let list = ps.files;
+  if (ps.stage === '분류완료' && ps.kind !== 'all') list = list.filter(f => f.kind === ps.kind);
+  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '')).toLowerCase().includes(q));
+
+  const st = document.getElementById('psStatus');
+  st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
+
+  const grid = document.getElementById('psGrid');
+  if (!list.length) { grid.innerHTML = `<div class="empty">사진이 없어요</div>`; return; }
+
+  grid.innerHTML = list.map(f => {
+    const when = (f.taken || f.created || '').replace('T', ' ').slice(0, 16).replace(/:/g, (m, i) => i < 8 ? '-' : ':');
+    const tags = (ps.stage === '분류완료' ? `<span class="tag k">${f.kind === '검사사진' ? '검' : '포'}</span>` : '');
+    const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
+    return `<div class="card" data-id="${f.id}" onclick="psView('${f.id}')">
+      <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="">` : '<i class="fa-regular fa-image"></i>'}</div>
+      <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div></div>
+    </div>`;
+  }).join('');
+
+  // 화면에 보이는 카드만 미리보기를 받아온다(수백 장을 한꺼번에 받지 않게)
+  if (psObserver) psObserver.disconnect();
+  psObserver = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      const id = en.target.dataset.id;
+      psObserver.unobserve(en.target);
+      if (!ps.thumbs[id]) { ps.thumbWanted.add(id); }
+    });
+    psPumpThumbs();
+  }, { rootMargin: '300px' });
+  grid.querySelectorAll('.card').forEach(c => { if (!ps.thumbs[c.dataset.id]) psObserver.observe(c); });
+}
+
+function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+async function psPumpThumbs() {
+  while (ps.thumbBusy < 2 && ps.thumbWanted.size) {
+    const ids = [...ps.thumbWanted].slice(0, PS_THUMB_BATCH);
+    ids.forEach(id => ps.thumbWanted.delete(id));
+    ps.thumbBusy++;
+    psGet({ action: 'thumbs', ids: ids.join(','), size: 400 }, 90000).then(j => {
+      Object.entries(j.thumbs).forEach(([id, data]) => {
+        if (data) {
+          ps.thumbs[id] = data;
+          const card = document.querySelector(`.card[data-id="${id}"] .thumb`);
+          if (card) card.innerHTML = `<img src="${data}" alt="">`;
+        } else if ((ps.thumbRetry[id] || 0) < 3) {
+          // 막 올린 사진은 드라이브가 미리보기를 아직 못 만들었을 수 있다 → 잠시 후 다시
+          ps.thumbRetry[id] = (ps.thumbRetry[id] || 0) + 1;
+          setTimeout(() => { ps.thumbWanted.add(id); psPumpThumbs(); }, 15000);
+        }
+      });
+    }).catch(() => {}).finally(() => { ps.thumbBusy--; psPumpThumbs(); });
+  }
+}
+
+async function psView(id) {
+  const f = ps.files.find(x => x.id === id);
+  const ov = document.getElementById('viewOv');
+  document.getElementById('viewImg').src = ps.thumbs[id] || '';
+  document.getElementById('viewCap').textContent = (f ? f.name : '') + ' — 크게 불러오는 중…';
+  ov.classList.add('show');
+  try {
+    const j = await psGet({ action: 'thumbs', ids: id, size: 1600 }, 60000);
+    if (j.thumbs[id] && ov.classList.contains('show')) document.getElementById('viewImg').src = j.thumbs[id];
+  } catch (e) {}
+  document.getElementById('viewCap').textContent = f ? f.name + (f.origName && f.origName !== f.name ? `  (원래: ${f.origName})` : '') : '';
+}
+
+// ── 업로드 ─────────────────────────────────────────────
+let psPickFac = '1';
+function psPick(fac) {
+  if (!psUrl()) { psOpenSettings(); return; }
+  psPickFac = fac;
+  const inp = document.getElementById('psFile');
+  inp.value = '';
+  inp.click();
+}
+document.getElementById('psFile').addEventListener('change', e => {
+  const files = [...e.target.files];
+  if (files.length) psUpload(psPickFac, files);
+});
+
+// 끌어다 놓기 — 어느 공장인지 물어본다
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+window.addEventListener('dragleave', e => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  const files = [...(e.dataTransfer.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+  if (!psUrl()) { psOpenSettings(); return; }
+  const ans = prompt(`사진 ${files.length}장을 어느 공장에 올릴까요? 1 또는 2를 입력하세요.`, '1');
+  if (ans === '1' || ans === '2') psUpload(ans, files);
+});
+
+function psReadBase64(file) {
+  return new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1]);
+    r.onerror = () => fail(new Error('파일을 읽지 못함'));
+    r.readAsDataURL(file);
+  });
+}
+
+let psUploading = false;
+async function psUpload(fac, files) {
+  if (psUploading) { alert('이미 올리는 중이에요. 끝난 뒤에 다시 해 주세요.'); return; }
+  psUploading = true;
+  const ov = document.getElementById('upOv');
+  const bar = document.getElementById('upBar');
+  document.getElementById('upTitle').textContent = `${fac}공장 미분류로 올리는 중…`;
+  document.getElementById('upFail').innerHTML = '';
+  document.getElementById('upSkip').textContent = '';
+  document.getElementById('upClose').hidden = true;
+  ov.classList.add('show');
+  window.onbeforeunload = () => '업로드 중이에요';
+
+  let done = 0, ok = 0, skipped = 0;
+  const fails = [];
+  const show = () => {
+    bar.style.width = (done / files.length * 100) + '%';
+    document.getElementById('upLine').textContent = `${done} / ${files.length}장 처리 (성공 ${ok}장)`;
+    if (skipped) document.getElementById('upSkip').textContent = `이미 올라가 있는 사진 ${skipped}장은 건너뜀`;
+  };
+  show();
+
+  const queue = files.slice();
+  async function worker() {
+    while (queue.length) {
+      const f = queue.shift();
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {   // 실패하면 한 번 더 시도
+        try {
+          const data = await psReadBase64(f);
+          const j = await psPost({ action: 'upload', fac, name: f.name, mime: f.type || 'image/jpeg', size: f.size, data }, 180000);
+          if (j.skipped) skipped++; else ok++;
+          lastErr = null;
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (lastErr) fails.push(`${f.name}: ${lastErr.message}`);
+      done++; show();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PS_UPLOAD_PARALLEL, files.length) }, worker));
+
+  window.onbeforeunload = null;
+  psUploading = false;
+  document.getElementById('upTitle').textContent = fails.length ? `완료 (실패 ${fails.length}장)` : '업로드 완료';
+  if (fails.length) document.getElementById('upFail').innerHTML = '다시 올려 주세요:<br>' + fails.map(esc).join('<br>');
+  document.getElementById('upClose').hidden = false;
+
+  // 올린 공장의 미분류 탭으로 이동
+  ps.stage = '미분류'; ps.fac = fac; ps.kind = 'all';
+  psSyncUi(); psLoadCounts(); psLoadList();
+}
+function psCloseUpload() { document.getElementById('upOv').classList.remove('show'); }
+
+// ── 설정 ───────────────────────────────────────────────
+function psOpenSettings() {
+  document.getElementById('setUrl').value = psUrl();
+  document.getElementById('setOv').classList.add('show');
+}
+function psSaveSettings() {
+  const v = document.getElementById('setUrl').value.trim();
+  if (v && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)) { alert('주소 형식이 맞지 않아요. …/exec 로 끝나는 주소를 넣어 주세요.'); return; }
+  localStorage.setItem('ps_gas_url', v);
+  document.getElementById('setOv').classList.remove('show');
+  psRefresh();
+}
+
+// 시작
+psSyncUi();
+if (psUrl()) psRefresh();
+else document.getElementById('psStatus').textContent = '서버 주소가 아직 설정되지 않았어요. 오른쪽 위 톱니바퀴에서 설정해 주세요.';
+</script>
+</body>
+</html>
