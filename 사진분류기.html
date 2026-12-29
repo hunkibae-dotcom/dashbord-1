@@ -329,14 +329,20 @@ function psRender() {
   st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
 
   const grid = document.getElementById('psGrid');
+  ps.view = list;   // 드래그 선택은 이 순서(화면에 보이는 순서) 기준으로 범위를 잡는다
+  // 목록에서 사라진(삭제·다른 탭) 사진은 선택에서도 뺀다
+  const visible = new Set(list.map(f => f.id));
+  [...ps.sel].forEach(id => { if (!visible.has(id)) ps.sel.delete(id); });
+  psSelSync();
   if (!list.length) { grid.innerHTML = `<div class="empty">사진이 없어요</div>`; return; }
 
-  grid.innerHTML = list.map(f => {
+  grid.innerHTML = list.map((f, i) => {
     const when = psWhen(f);
     const tags = (ps.stage === '분류완료' ? `<span class="tag k">${f.kind === '검사사진' ? '검' : '포'}</span>` : '');
     const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
-    return `<div class="card" data-id="${f.id}" onclick="psView('${f.id}')">
-      <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="">` : '<i class="fa-regular fa-image"></i>'}</div>
+    return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}" data-id="${f.id}" data-idx="${i}">
+      <div class="ck"><i class="fa-solid fa-check"></i></div>
+      <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
       <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div></div>
     </div>`;
   }).join('');
