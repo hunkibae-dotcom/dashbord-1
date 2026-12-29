@@ -518,6 +518,18 @@ gridEl.addEventListener('dragstart', e => {
   if (img) e.dataTransfer.setDragImage(img, 40, 40);
 });
 
+// 크게 보기 창의 사진을 끌어도 보고서로 보낼 수 있게(버그 수정, 2026-12-30: "드래그하고
+// 넣기전까진 인식하는거같은데 업로드를 못하는거 같아") — 브라우저 기본 그림 끌기는 미리보기
+// 그림 주소만 실려서 보고서가 어떤 사진인지 몰랐다. 손잡이와 같은 정보를 실어 보낸다.
+document.getElementById('viewImg').addEventListener('dragstart', e => {
+  const f = ps.files.find(x => x.id === ps.viewId);
+  if (!f) return;
+  const info = JSON.stringify({ id: f.id, name: f.name, kind: f.kind || '', fac: f.fac || '' });
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('application/x-fwork-photo', info);
+  e.dataTransfer.setData('text/plain', 'fwork-photo:' + info);
+});
+
 // 손잡이를 끌지 않고 그냥 누르면 아무 반응이 없어 헷갈린다(요청, 2026-12-30: "보고서로라는
 // 버튼 반응이없는데") — 사용법 안내를 잠깐 띄운다.
 function psToast(msg) {
