@@ -604,7 +604,12 @@ document.getElementById('psFile').addEventListener('change', e => {
 
 // 끌어다 놓기 — 어느 공장인지 물어본다
 let dragDepth = 0;
-window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+window.addEventListener('dragenter', e => {
+  e.preventDefault();
+  // 실제 파일을 끌 때만 "올리기" 표시(보고서로 끌기 손잡이를 이 화면 안에서 움직일 때는 제외)
+  if (!e.dataTransfer || ![...(e.dataTransfer.types || [])].includes('Files')) return;
+  dragDepth++; document.body.classList.add('dragging');
+});
 window.addEventListener('dragleave', e => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => {
