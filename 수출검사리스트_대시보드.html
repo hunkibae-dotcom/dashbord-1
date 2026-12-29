@@ -6115,6 +6115,19 @@ async function _rpUploadPhotoToServer(key, side, dataUrl) {
     if (json.status === 'success') {
       sel[side + 'PhotoRemote'] = { fileId: json.fileId, viewUrl: json.viewUrl, downloadUrl: json.downloadUrl };
       sel._updatedAt = Date.now();
+      // 버그 수정(2026-12-29: "사용하기 눌러도 반응없어" — 콘솔에 QuotaExceededError,
+      // "보고서 임시저장 실패(저장 용량 초과 가능)") — 서버 업로드가 끝나 원격 참조
+      // (*PhotoRemote)가 생겼는데도 이 기기의 원본 사진(base64, 수백KB~수MB)을 그대로
+      // 안 지우고 계속 들고 있어서, 보고서를 오래 쓸수록 localStorage가 꽉 차고, 꽉 차면
+      // 그 뒤로는 새 사진이든 다른 입력값이든 아무것도 저장이 안 됐다(화면엔 잠깐 보여도
+      // 다음 새로고침/재동기화에서 조용히 사라짐). 원격 참조만으로도 화면 표시는 그대로
+      // 되므로(_rpEffectivePhoto가 로컬 없으면 원격을 씀), 업로드 성공 직후 로컬 원본은
+      // 비워서 용량을 돌려준다.
+      if (side === 'product') sel.productPhoto = null;
+      else if (side === 'package') sel.packagePhoto = null;
+      else sel.notePhoto = null;
+      _rpSaveToStorage(true);
+      _rpRefreshRow(key);
     } else {
       // 조용히 무시하면 "공유된다더니 안 보인다"처럼 실패한 줄도 모르고 지나가게 된다 —
       // 이 기기 화면엔 이미 사진이 보이니 작업 흐름은 안 막되, 공유는 실패했다고 알리고
