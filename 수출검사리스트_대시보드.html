@@ -7039,9 +7039,14 @@ function _rpPhotoBoxDrop(e, key, side) {
   // 흐름도 애초에 파일 타입을 따로 검사하지 않으므로, 여기도 똑같이 파일 존재
   // 여부만 확인한다.
   if (!file) return;
-  _rpPhotoActionKey = key; _rpPhotoActionSide = side;
+  // 버그 수정(2026-12-29: "사용하기 눌러도 아무런 반응없고 콘솔에도 안뜨는데") —
+  // closeRpPhotoAction()이 _rpPhotoActionKey/Side를 null로 되돌리는데, 그걸 이
+  // 두 변수를 세팅한 "다음"에 불러서 방금 세팅한 값이 바로 지워지고 있었다. 그 결과
+  // rpPhotoEditConfirm()의 key가 항상 null이라 가드에 걸려 조용히 창만 닫혔다.
+  // 닫기 호출을 먼저 하고 나서 키를 세팅하도록 순서만 바꾼다.
   closeRpPhotoPicker();
   closeRpPhotoAction();
+  _rpPhotoActionKey = key; _rpPhotoActionSide = side;
   _rpLoadPhotoFileIntoEditor(file);
 }
 // 사진 칸이 아닌 곳에 실수로 놓치면, 브라우저가 기본 동작으로 그 파일을 새 페이지처럼
