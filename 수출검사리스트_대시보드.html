@@ -13930,7 +13930,10 @@ function qcNewRenderList() {
   _qcNewUpdateSelUi();
   _qcRsSetupTouch(_qcNewRs, 'qcNewBody');
   const cnt = document.getElementById('qtabCnt-confirm');
-  if (cnt) cnt.textContent = allData.filter(d => d.신규).length;
+  // 버그 수정(2026-12-29) — "차수추가됨"을 확인 탭 전용으로 뺀 뒤에도(_qcNewItems)
+  // 이 배지만 예전 방식(allData.filter(d=>d.신규))으로 전체 신규를 그대로 세고 있어서,
+  // 목록엔 없는 차수추가됨 건수까지 포함돼 배지 숫자와 실제 목록이 어긋났다.
+  if (cnt) cnt.textContent = _qcNewItems().length;
 }
 
 function qcNewToggleAll(checked) {
