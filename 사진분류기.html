@@ -245,7 +245,7 @@ function psRender() {
   if (!list.length) { grid.innerHTML = `<div class="empty">사진이 없어요</div>`; return; }
 
   grid.innerHTML = list.map(f => {
-    const when = (f.taken || f.created || '').replace('T', ' ').slice(0, 16).replace(/:/g, (m, i) => i < 8 ? '-' : ':');
+    const when = psWhen(f);
     const tags = (ps.stage === '분류완료' ? `<span class="tag k">${f.kind === '검사사진' ? '검' : '포'}</span>` : '');
     const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
     return `<div class="card" data-id="${f.id}" onclick="psView('${f.id}')">
@@ -266,6 +266,16 @@ function psRender() {
     psPumpThumbs();
   }, { rootMargin: '300px' });
   grid.querySelectorAll('.card').forEach(c => { if (!ps.thumbs[c.dataset.id]) psObserver.observe(c); });
+}
+
+// 찍은 시각(사진 정보, "2026:12:01 11:41:23" 형식) 우선, 없으면 올린 시각
+function psWhen(f) {
+  const m = String(f.taken || '').match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]} 촬영`;
+  if (!f.created) return '';
+  const d = new Date(f.created);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} 업로드`;
 }
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
