@@ -81,6 +81,12 @@
   .card.sel { box-shadow:0 0 0 3px var(--f1); }
   .card.sel .ck { background:var(--f1); color:#fff; }
   .card.sel .thumb { opacity:.82; }
+  /* 보고서로 끌기 손잡이(요청, 2026-12-30) — 사진 위에서 그냥 끌면 "여러 장 선택"이라,
+     품질검사 보고서로 보내는 끌기는 이 손잡이로만 한다. 끌어다 놓기는 PC에서만 의미가 있어 휴대폰에선 숨김. */
+  .card .dragh { position:absolute; top:7px; right:7px; height:26px; padding:0 8px; border-radius:13px; border:2px solid #fff; background:#0F766E; color:#fff; display:flex; align-items:center; gap:4px; font-size:11px; font-weight:800; z-index:2; cursor:grab; box-shadow:0 1px 4px rgba(0,0,0,.3); opacity:.85; }
+  .card .dragh:hover { opacity:1; }
+  .card .dragh:active { cursor:grabbing; }
+  @media (pointer:coarse) { .card .dragh { display:none; } }
   .selbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 12px; font-size:13px; }
   .selbar .n { font-weight:800; color:var(--f1); }
   .selbar .hint { color:var(--label); font-size:12px; }
@@ -343,6 +349,7 @@ function psRender() {
     const sub = f.origName && f.origName !== f.name ? `원래: ${esc(f.origName)}` : esc(when);
     return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
+      <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 보고서로</div>
       <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
       <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div></div>
     </div>`;
@@ -440,6 +447,7 @@ const gridEl = document.getElementById('psGrid');
 let mouseX = 0;
 gridEl.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
+  if (e.target.closest('.dragh')) return;   // 손잡이는 브라우저 기본 끌기(보고서로 보내기)에 맡긴다
   const card = e.target.closest('.card');
   if (!card) return;
   e.preventDefault();
@@ -480,7 +488,24 @@ gridEl.addEventListener('touchcancel', () => { clearTimeout(lpTimer); lpTimer = 
 gridEl.addEventListener('contextmenu', e => { if (e.target.closest('.card')) e.preventDefault(); });
 
 // 클릭(끌지 않고 그냥 누름)
+// 보고서로 끌기 — 파일 대신 "어떤 사진인지"(드라이브 id·이름)를 실어 보낸다.
+// 품질검사 보고서(수출검사리스트_대시보드.html)가 이걸 받아 원본을 직접 내려받는다.
+gridEl.addEventListener('dragstart', e => {
+  const h = e.target.closest && e.target.closest('.dragh');
+  if (!h) { e.preventDefault(); return; }
+  const card = h.closest('.card');
+  const f = ps.view[Number(card.dataset.idx)];
+  if (!f) { e.preventDefault(); return; }
+  const info = JSON.stringify({ id: f.id, name: f.name, kind: f.kind || '', fac: f.fac || '' });
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('application/x-fwork-photo', info);
+  e.dataTransfer.setData('text/plain', 'fwork-photo:' + info);
+  const img = card.querySelector('.thumb img');
+  if (img) e.dataTransfer.setDragImage(img, 40, 40);
+});
+
 gridEl.addEventListener('click', e => {
+  if (e.target.closest('.dragh')) return;
   const card = e.target.closest('.card');
   if (!card) return;
   if (drag.suppressClick) { drag.suppressClick = false; return; }
