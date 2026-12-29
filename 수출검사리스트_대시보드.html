@@ -6996,7 +6996,13 @@ function _rpPhotoBoxDrop(e, key, side) {
   e.preventDefault();
   e.currentTarget.style.outline = '';
   const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (!file || !file.type.startsWith('image/')) return;
+  // 버그 수정(2026-12-29: "드래그해서 바로기입하는기능 업로드가안되는데") — 일부
+  // 폴더(네트워크 드라이브/클라우드 동기화 폴더 등)에서 드래그한 파일은 OS가
+  // file.type(MIME)을 아예 안 채워주는 경우가 있어서, "image/"로 시작하는지로
+  // 걸러내면 멀쩡한 사진도 조용히 무시됐다 — 기존 "갤러리에서 선택"(input[type=file])
+  // 흐름도 애초에 파일 타입을 따로 검사하지 않으므로, 여기도 똑같이 파일 존재
+  // 여부만 확인한다.
+  if (!file) return;
   _rpPhotoActionKey = key; _rpPhotoActionSide = side;
   closeRpPhotoPicker();
   closeRpPhotoAction();
