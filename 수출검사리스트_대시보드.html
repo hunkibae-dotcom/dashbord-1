@@ -7002,6 +7002,11 @@ function _rpPhotoBoxDrop(e, key, side) {
   closeRpPhotoAction();
   _rpLoadPhotoFileIntoEditor(file);
 }
+// 사진 칸이 아닌 곳에 실수로 놓치면, 브라우저가 기본 동작으로 그 파일을 새 페이지처럼
+// 열어버려 화면이 통째로 날아간다 — 문서 전체에서 기본 동작만 막아둔다(칸 위의 drop은
+// 이미 위에서 처리되고 나서 버블링되므로 서로 안 부딪힌다).
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
 
 // 이미지가 (다시) 로드될 때마다 스테이지 안에 전체가 보이도록 배치하고, 자르기
 // 사각형을 이미지 전체 크기로 초기화한다.
