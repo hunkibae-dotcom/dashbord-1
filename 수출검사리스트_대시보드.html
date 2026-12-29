@@ -6961,6 +6961,11 @@ function _rpOnPhotoFileChosen(input) {
   input.value = ''; // 같은 파일을 다시 골라도 change 이벤트가 나도록 비워둔다
   if (!file) return;
   closeRpPhotoPicker();
+  _rpLoadPhotoFileIntoEditor(file);
+}
+// 카메라/갤러리로 고른 파일이든, 칸에 바로 드래그해서 놓은 파일이든 이 함수 하나로
+// 모아서 편집(자르기) 단계로 넘긴다.
+function _rpLoadPhotoFileIntoEditor(file) {
   const reader = new FileReader();
   reader.onload = function(e) {
     _rpPendingPhotoDataUrl = e.target.result;
@@ -6971,6 +6976,31 @@ function _rpOnPhotoFileChosen(input) {
     _armBackTrap();
   };
   reader.readAsDataURL(file);
+}
+// 사진 칸에 파일을 직접 드래그해서 놓으면, 파일 선택창을 거치지 않고 바로 자르기
+// 편집 단계로 넘어간다(요청, 2026-12-29: "파일을 드래그해서 해당 칼럼 사진업로드란에
+// 기입하면 자동으로 업로드되며 해당 편집 단계로 바로 넘어가게해줘"). 이미 사진이 있는
+// 칸이어도(다운로드/변경/비우기 선택창을 거치지 않고) 드래그는 바로 "변경"과 같은
+// 효과를 낸다 — 기존 카메라/갤러리 선택 흐름과 같은 키(_rpPhotoActionKey/Side)를
+// 그대로 써서, 자르기 확정(rpPhotoEditConfirm) 이후 로직은 전혀 안 바꿔도 된다.
+function _rpPhotoBoxDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  e.currentTarget.style.outline = '2px solid #6D5CE8';
+  e.currentTarget.style.outlineOffset = '-2px';
+}
+function _rpPhotoBoxDragLeave(e) {
+  e.currentTarget.style.outline = '';
+}
+function _rpPhotoBoxDrop(e, key, side) {
+  e.preventDefault();
+  e.currentTarget.style.outline = '';
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  _rpPhotoActionKey = key; _rpPhotoActionSide = side;
+  closeRpPhotoPicker();
+  closeRpPhotoAction();
+  _rpLoadPhotoFileIntoEditor(file);
 }
 
 // 이미지가 (다시) 로드될 때마다 스테이지 안에 전체가 보이도록 배치하고, 자르기
