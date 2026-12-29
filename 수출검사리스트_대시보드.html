@@ -5742,6 +5742,20 @@ let _rpPhotosDirty = false;
 // 자원 회수를 위해 웹뷰를 그 사이에 멈추거나 죽일 수 있음) 300ms 디바운스가 끝까지
 // 돌 기회를 못 얻어 "분명 눌렀는데 저장이 안 됐다"는 식으로 유실되는 걸 막는다 —
 // 작성완료/철물처럼 드물고 중요한 클릭은 디바운스 없이 그 자리에서 바로 쓴다.
+// 버그 수정(2026-12-29): localStorage가 이미 꽉 찬 상태(QuotaExceededError)에서도
+// 다음 저장이 또 조용히 실패하지 않도록, 원격 참조(*PhotoRemote)가 이미 있어 화면
+// 표시엔 지장 없는 로컬 원본 사진들을 한 번에 비우고 다시 저장을 시도한다.
+let _rpQuotaPruneDone = false;
+function _rpPruneRedundantLocalPhotos() {
+  let pruned = 0;
+  for (const k in _reportSelected) {
+    const s = _reportSelected[k];
+    if (s.productPhoto && s.productPhotoRemote) { s.productPhoto = null; pruned++; }
+    if (s.packagePhoto && s.packagePhotoRemote) { s.packagePhoto = null; pruned++; }
+    if (s.notePhoto && s.notePhotoRemote) { s.notePhoto = null; pruned++; }
+  }
+  return pruned;
+}
 function _rpSaveToStorage(photosChanged, immediate) {
   if (photosChanged) _rpPhotosDirty = true;
   clearTimeout(_rpSaveDebounceTimer);
@@ -5758,7 +5772,16 @@ function _rpSaveToStorage(photosChanged, immediate) {
         };
       }
       localStorage.setItem(RP_STORAGE_KEY, JSON.stringify({ selected: metaOnly, checked: Array.from(_reportChecked) }));
-    } catch (e) { console.warn('보고서 임시저장 실패(저장 용량 초과 가능):', e); }
+    } catch (e) {
+      console.warn('보고서 임시저장 실패(저장 용량 초과 가능):', e);
+      if (!_rpQuotaPruneDone && _rpPruneRedundantLocalPhotos() > 0) {
+        _rpQuotaPruneDone = true;
+        try { localStorage.removeItem(RP_PHOTOS_KEY); } catch (e2) {}
+        _rpPhotosDirty = true;
+        doSave();
+        return;
+      }
+    }
     if (_rpPhotosDirty) {
       _rpPhotosDirty = false;
       try {
