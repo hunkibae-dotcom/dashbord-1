@@ -245,6 +245,7 @@ const ps = {
   stage: '미분류', fac: '1', kind: 'all',
   files: [], counts: null,
   thumbs: {}, thumbWanted: new Set(), thumbBusy: 0, thumbRetry: {},
+  sel: new Set(), view: [],
   listSeq: 0
 };
 
@@ -361,6 +362,156 @@ function psRender() {
   grid.querySelectorAll('.card').forEach(c => { if (!ps.thumbs[c.dataset.id]) psObserver.observe(c); });
 }
 
+// ── 선택 (요청, 2026-12-29: 엑셀처럼 드래그로 여러 장 선택, 선택된 데서 다시 드래그하면 취소) ──
+// · 동그라미(체크)를 누르면 한 장씩 선택/해제. 선택된 게 하나라도 있으면 사진을 눌러도 선택/해제.
+//   아무것도 선택 안 됐을 때 사진을 누르면 크게 보기.
+// · PC: 사진 위에서 마우스를 누른 채 끌면 시작 사진~지금 사진까지(화면 순서대로) 한꺼번에 바뀐다.
+//   시작한 사진이 선택 안 된 상태였으면 "선택", 이미 선택된 상태였으면 "취소"로 칠한다.
+// · 휴대폰: 사진을 0.4초쯤 꾹 누른 뒤 끌면 같은 방식(그냥 끌면 화면이 스크롤됨).
+const PS_LONGPRESS_MS = 400;
+const drag = { on: false, moved: false, start: -1, target: true, base: null, suppressClick: false, scrollTimer: null, lastY: 0 };
+
+function psSelSync() {
+  const n = ps.sel.size;
+  document.getElementById('psSelN').textContent = n ? `${n}장 선택됨` : '';
+  document.getElementById('psSelClear').disabled = !n;
+  document.getElementById('psSelDel').disabled = !n;
+  document.getElementById('psSelHint').textContent = n ? '' :
+    (matchMedia('(pointer:coarse)').matches ? '사진을 꾹 누른 채 끌면 여러 장 선택' : '사진 위에서 끌면 여러 장 선택 · 선택된 데서 끌면 취소');
+}
+function psPaint() {
+  document.querySelectorAll('#psGrid .card').forEach(c => c.classList.toggle('sel', ps.sel.has(c.dataset.id)));
+  psSelSync();
+}
+function psToggle(id) { ps.sel.has(id) ? ps.sel.delete(id) : ps.sel.add(id); psPaint(); }
+function psSelAll() { ps.view.forEach(f => ps.sel.add(f.id)); psPaint(); }
+function psSelClear() { ps.sel.clear(); psPaint(); }
+
+function psCardAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el ? el.closest('#psGrid .card') : null;
+}
+function dragBegin(card) {
+  drag.on = true; drag.moved = false;
+  drag.start = Number(card.dataset.idx);
+  drag.target = !ps.sel.has(card.dataset.id);
+  drag.base = new Set(ps.sel);
+}
+function dragTo(x, y) {
+  drag.lastY = y;
+  const card = psCardAt(x, y);
+  if (!card) return;
+  const idx = Number(card.dataset.idx);
+  if (idx !== drag.start) drag.moved = true;
+  if (!drag.moved) return;
+  const a = Math.min(drag.start, idx), b = Math.max(drag.start, idx);
+  ps.sel = new Set(drag.base);
+  for (let i = a; i <= b; i++) {
+    const id = ps.view[i].id;
+    drag.target ? ps.sel.add(id) : ps.sel.delete(id);
+  }
+  psPaint();
+}
+// 끄는 중에 화면 위/아래 끝에 가까이 가면 저절로 스크롤
+function dragAutoScroll(on, x) {
+  clearInterval(drag.scrollTimer);
+  if (!on) return;
+  drag.scrollTimer = setInterval(() => {
+    const edge = 70, y = drag.lastY;
+    let dy = 0;
+    if (y < edge) dy = -18; else if (y > innerHeight - edge) dy = 18;
+    if (dy) { scrollBy(0, dy); dragTo(x(), y); }
+  }, 30);
+}
+function dragEnd() {
+  if (!drag.on) return;
+  drag.on = false;
+  dragAutoScroll(false);
+  if (drag.moved) drag.suppressClick = true;   // 끌기 끝에 따라오는 클릭은 무시
+}
+
+const gridEl = document.getElementById('psGrid');
+// 마우스
+let mouseX = 0;
+gridEl.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const card = e.target.closest('.card');
+  if (!card) return;
+  e.preventDefault();
+  dragBegin(card);
+  mouseX = e.clientX; drag.lastY = e.clientY;
+  dragAutoScroll(true, () => mouseX);
+});
+window.addEventListener('mousemove', e => { if (drag.on) { mouseX = e.clientX; dragTo(e.clientX, e.clientY); } });
+window.addEventListener('mouseup', dragEnd);
+
+// 터치(꾹 누른 뒤 끌기)
+let lpTimer = null, lpStart = null, touchX = 0;
+gridEl.addEventListener('touchstart', e => {
+  const card = e.target.closest('.card');
+  if (!card || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  lpStart = { x: t.clientX, y: t.clientY };
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => {
+    lpTimer = null;
+    dragBegin(card);
+    // 꾹 누른 사진 자체도 바로 바뀌게
+    drag.target ? ps.sel.add(card.dataset.id) : ps.sel.delete(card.dataset.id);
+    drag.moved = true;
+    psPaint();
+    if (navigator.vibrate) navigator.vibrate(20);
+    touchX = lpStart.x; drag.lastY = lpStart.y;
+    dragAutoScroll(true, () => touchX);
+  }, PS_LONGPRESS_MS);
+}, { passive: true });
+gridEl.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  if (lpTimer && lpStart && Math.hypot(t.clientX - lpStart.x, t.clientY - lpStart.y) > 10) { clearTimeout(lpTimer); lpTimer = null; }
+  if (drag.on) { e.preventDefault(); touchX = t.clientX; dragTo(t.clientX, t.clientY); }
+}, { passive: false });
+gridEl.addEventListener('touchend', () => { clearTimeout(lpTimer); lpTimer = null; dragEnd(); });
+gridEl.addEventListener('touchcancel', () => { clearTimeout(lpTimer); lpTimer = null; dragEnd(); });
+gridEl.addEventListener('contextmenu', e => { if (e.target.closest('.card')) e.preventDefault(); });
+
+// 클릭(끌지 않고 그냥 누름)
+gridEl.addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  if (drag.suppressClick) { drag.suppressClick = false; return; }
+  if (e.target.closest('.ck') || ps.sel.size) psToggle(card.dataset.id);
+  else psView(card.dataset.id);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ps.sel.size) psSelClear(); });
+
+// 삭제 — 드라이브 휴지통으로(30일 안 복구 가능)
+async function psDeleteSelected() {
+  const ids = [...ps.sel];
+  if (!ids.length) return;
+  if (!confirm(`선택한 사진 ${ids.length}장을 삭제할까요?\n\n구글 드라이브 휴지통으로 옮겨지고, 30일 안에는 드라이브 휴지통에서 되살릴 수 있어요.`)) return;
+  const btn = document.getElementById('psSelDel');
+  btn.disabled = true;
+  const st = document.getElementById('psStatus');
+  const okIds = [], fails = [];
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      st.textContent = `삭제 중… ${Math.min(i + 50, ids.length)} / ${ids.length}`;
+      const j = await psPost({ action: 'trash', ids: ids.slice(i, i + 50) }, 180000);
+      j.results.forEach(r => r.ok ? okIds.push(r.id) : fails.push(r));
+    }
+  } catch (e) {
+    const msg = /알 수 없는 요청/.test(e.message) ? '서버 스크립트를 새 버전으로 다시 배포해야 삭제가 돼요.' : e.message;
+    alert('삭제하지 못했어요: ' + msg);
+  }
+  const gone = new Set(okIds);
+  ps.files = ps.files.filter(f => !gone.has(f.id));
+  okIds.forEach(id => ps.sel.delete(id));
+  psRender();
+  psLoadCounts();
+  if (fails.length) alert(`${fails.length}장은 삭제하지 못했어요.\n` + fails.slice(0, 10).map(r => r.message).join('\n'));
+  else if (okIds.length) st.textContent += `  · ${okIds.length}장 삭제함`;
+}
+
 // 찍은 시각(사진 정보, "2026:12:01 11:41:23" 형식) 우선, 없으면 올린 시각
 function psWhen(f) {
   const m = String(f.taken || '').match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})/);
@@ -383,7 +534,7 @@ async function psPumpThumbs() {
         if (data) {
           ps.thumbs[id] = data;
           const card = document.querySelector(`.card[data-id="${id}"] .thumb`);
-          if (card) card.innerHTML = `<img src="${data}" alt="">`;
+          if (card) card.innerHTML = `<img src="${data}" alt="" draggable="false">`;
         } else if ((ps.thumbRetry[id] || 0) < 3) {
           // 막 올린 사진은 드라이브가 미리보기를 아직 못 만들었을 수 있다 → 잠시 후 다시
           ps.thumbRetry[id] = (ps.thumbRetry[id] || 0) + 1;
