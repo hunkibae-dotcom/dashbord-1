@@ -3696,7 +3696,7 @@
         // 그러면 카테고리를 구분하는 의미가 없다는 지적 — 수정창(openPkgItemDetail)에서 이미
         // 쓰고 있는 PKG_STATUS_GROUPS(수출현황/출고완료/실재고)를 그대로 재사용해서 일관되게
         // 맞춘다. "적재"는 실재고를 적재번호 기준으로 더 좁힌 것뿐이라 실재고와 같은 목록을 쓴다.
-        function _pkgStatusListForSource(src) {
+        function _pkgStatusListForSourceFixed(src) {
             const byKey = key => (PKG_STATUS_GROUPS.find(g => g.key === key) || {}).statuses || [];
             if (src === 'active') return byKey('export');
             if (src === 'stock' || src === 'pallet') return byKey('stock');
@@ -3706,6 +3706,22 @@
             const all = [];
             PKG_STATUS_GROUPS.forEach(g => g.statuses.forEach(s => { if (!seen.has(s)) { seen.add(s); all.push(s); } }));
             return all;
+        }
+        // 버그 수정/개선(요청, 2026-12-29: "현재 항목에 맞는 필터만 표시되어있었으면
+        // 좋겠어... 현재 제품검색에 입력되어있는 항목 기준으로 필터가 표시되어야해") —
+        // 예전엔 시트 카테고리에 속하는 모든 가능한 상태(철물/미포장 등)를 고정 목록
+        // (_pkgStatusListForSourceFixed)으로 그냥 보여줘서, 건명/코드/색상/날짜 등 다른
+        // 필터로 좁혀진 실제 데이터엔 없는 상태까지 체크박스에 나왔다. 상태 자신의 조건만
+        // 빼고 나머지 필터를 전부 적용한 목록(state._pkgPreStatusFilterList, applyFilters
+        // 에서 같이 계산해둠)에 실제로 나오는 상태만 추려서, 고정 목록의 표시 순서 그대로
+        // 보여준다.
+        function _pkgStatusListForSource(src) {
+            const fixedOrder = _pkgStatusListForSourceFixed(src);
+            const pool = state._pkgPreStatusFilterList;
+            if (!pool) return fixedOrder; // applyFilters가 아직 한 번도 안 돌았을 때의 안전장치
+            const present = new Set();
+            pool.forEach(d => { if (d.statusLabel) present.add(d.statusLabel); if (d.status) present.add(d.status); });
+            return fixedOrder.filter(s => present.has(s));
         }
         // 카테고리(입고현황/실재고/적재/출고)를 바꿨을 때 — 지금 걸려있는 상태 필터가
         // 새 목록에 없는 값을 포함하고 있으면(예: 실재고 보다가 출고로 바꿨는데 "일부입고"가
