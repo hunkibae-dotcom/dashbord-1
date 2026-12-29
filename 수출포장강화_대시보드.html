@@ -4125,8 +4125,15 @@
                         matchesShipReady = _pkgShipReadyFilter === 'ready' ? _isReady : (_hasShipDate && !_isReady);
                     }
 
-                    return matchesDate && matchesRound && matchesCode && matchesColor && matchesNote && matchesStatus && matchesPallet && matchesSource && matchesCardRound && matchesShipReady;
+                    // 상태 칼럼 드롭다운이 "지금 다른 조건으로 좁혀진 데이터에 실제로 있는
+                    // 상태만" 보여주도록(요청, 2026-12-29) — 상태 자신의 조건만 빼고 나머지를
+                    // 전부 통과한 항목들을 따로 모아둔다(_pkgStatusListForSource가 사용).
+                    const matchesExceptStatus = matchesDate && matchesRound && matchesCode && matchesColor && matchesNote && matchesPallet && matchesSource && matchesCardRound && matchesShipReady;
+                    if (matchesExceptStatus) _preStatusPool.push(item);
+
+                    return matchesExceptStatus && matchesStatus;
                 });
+                state._pkgPreStatusFilterList = _preStatusPool;
 
                 // 건명/제품코드/날짜(3칸) 구글시트 스타일 체크박스 필터(요청, 2026-11-13) —
                 // 다른 필터가 전부 걸린 뒤의 목록을 먼저 저장해두고(체크리스트 후보값 계산용),
