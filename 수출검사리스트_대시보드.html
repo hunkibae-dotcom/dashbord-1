@@ -1660,6 +1660,26 @@ try {
     </div>
     <button onclick="rpPickCamera()" style="padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#8B7CF0,#6D5CE8);color:#fff;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;"><i class="fa-solid fa-camera"></i> 카메라로 촬영</button>
     <button onclick="rpPickGallery()" style="padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--input-bg);color:var(--text);font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;"><i class="fa-solid fa-images"></i> 갤러리에서 선택</button>
+    <button onclick="rpPickSorter()" style="padding:14px;border-radius:12px;border:1.5px solid #0F766E;background:var(--input-bg);color:#0F766E;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;"><i class="fa-solid fa-magnifying-glass"></i> 사진 분류기에서 찾기</button>
+  </div>
+</div>
+
+<!-- ===== 보고서: 사진 분류기(분류완료)에서 같은 코드 사진 찾아 넣기 (요청, 2026-12-30) ===== -->
+<div id="rpPsFinderModal" onclick="if(event.target===this)closeRpPsFinder()" style="display:none;position:fixed;inset:0;z-index:215;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:12px;">
+  <div style="background:var(--panel);border-radius:18px;padding:16px;width:100%;max-width:640px;max-height:88vh;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="min-width:0;">
+        <div style="font-size:14.5px;font-weight:800;color:var(--text);"><i class="fa-solid fa-images" style="color:#0F766E;"></i> 사진 분류기에서 찾기</div>
+        <div id="rpPsFinderSub" style="font-size:11.5px;color:var(--label);margin-top:2px;"></div>
+      </div>
+      <button onclick="closeRpPsFinder()" style="width:28px;height:28px;border-radius:8px;border:none;background:var(--icon-bg);color:var(--text-sub);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <input id="rpPsFinderQ" oninput="_rpPsFinderRender()" placeholder="코드로 찾기" style="flex:1;min-width:140px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:13px;">
+      <label style="font-size:12px;color:var(--text-sub);display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="rpPsFinderAllKinds" onchange="_rpPsFinderRender()"> 검사·포장 모두 보기</label>
+    </div>
+    <div id="rpPsFinderStatus" style="font-size:12px;color:var(--text-sub);"></div>
+    <div id="rpPsFinderGrid" style="overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:2px;"></div>
   </div>
 </div>
 
@@ -6852,6 +6872,12 @@ function _rpPhotoBox(safeKey, side, sel, size) {
   const emptyTitle = isMobile() ? '' : ' title="클릭하여 사진 업로드"';
   const uploading = _rpPhotoUploadingKeys.has(safeKey + '|' + side);
   const spinnerSize = size >= 80 ? 16 : 11;
+  // 사진 분류기에서 찾기 버튼(요청, 2026-12-30) — 칸 오른쪽 아래 작은 동그라미. 칸 자체
+  // 클릭(업로드/변경)과 안 겹치게 stopPropagation. 제품/포장 칸에만(특이사항 사진 제외).
+  const findSz = size >= 80 ? 26 : (size >= 70 ? 22 : 18);
+  const findBtn = (side === 'product' || side === 'package')
+    ? `<button type="button" onclick="event.stopPropagation();rpPsOpenFinder('${safeKey}','${side}')" title="사진 분류기에서 찾기" style="position:absolute;right:2px;bottom:2px;width:${findSz}px;height:${findSz}px;border-radius:50%;border:1.5px solid #fff;background:#0F766E;color:#fff;font-size:${Math.round(findSz * 0.45)}px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0;box-shadow:0 1px 4px rgba(0,0,0,.3);"><i class="fa-solid fa-magnifying-glass"></i></button>`
+    : '';
   return `
     <div onclick="_rpPhotoBoxClick('${safeKey}','${side}')" ondragover="_rpPhotoBoxDragOver(event)" ondragleave="_rpPhotoBoxDragLeave(event)" ondrop="_rpPhotoBoxDrop(event,'${safeKey}','${side}')"${eff ? '' : emptyTitle} style="position:relative;width:${size}px;height:${size}px;border-radius:${size >= 80 ? 12 : 8}px;border:1.5px dashed var(--border);background:${eff ? 'none' : 'var(--icon-bg)'};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;margin:0 auto;">
       ${eff ? `<img src="${eff.src}"${onerrAttr} style="width:100%;height:100%;object-fit:cover;">` : `<i class="fa-solid ${emptyIcon}" style="color:var(--label);font-size:${size >= 80 ? 22 : 14}px;"></i>`}
@@ -6859,6 +6885,7 @@ function _rpPhotoBox(safeKey, side, sel, size) {
         <i class="fa-solid fa-spinner fa-spin" style="font-size:${spinnerSize}px;"></i>
         ${size >= 80 ? '<span style="font-size:9px;font-weight:700;">업로드중</span>' : ''}
       </div>` : ''}
+      ${findBtn}
     </div>
   `;
 }
