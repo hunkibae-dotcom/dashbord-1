@@ -388,7 +388,12 @@ async function psLoadList() {
   }
 }
 
-function psRefresh() { psLoadCounts(); psLoadList(); }
+function psRefresh() {
+  psLoadCounts(); psLoadList();
+  // 보고서 업로드 여부는 목록과 따로 받아 오고, 바뀌었으면 그 자리에서 다시 그린다
+  psLoadReport().then(changed => { if (changed && ps.files.length) psRerenderKeepScroll(); });
+}
+function psRerenderKeepScroll() { const y = window.scrollY; psRender(); window.scrollTo(0, y); }
 
 // ── 목록 그리기 ────────────────────────────────────────
 let psObserver = null;
@@ -1033,16 +1038,17 @@ async function psAutoRefresh() {
   const seq = ps.listSeq, stage = ps.stage, fac = ps.fac;
   try {
     psLoadCounts();
-    const j = await psGet({ action: 'list', stage: stage, fac: fac, kind: 'all' });
+    const [j, repChanged] = await Promise.all([
+      psGet({ action: 'list', stage: stage, fac: fac, kind: 'all' }),
+      psLoadReport().catch(() => false)   // 품질검사 보고서 업로드 여부(1분마다 같이 확인)
+    ]);
     // 받는 사이 탭을 바꿨거나, 끌기·창 열기를 시작했으면 버린다(다음 차례에 다시)
     if (seq !== ps.listSeq || stage !== ps.stage || fac !== ps.fac) return;
     if (drag.on || ps.nativeDrag || document.querySelector('.overlay.show')) return;
     ps.lastAuto = new Date();
-    if (psListSig(j.files) !== psListSig(ps.files)) {
-      const y = window.scrollY;
+    if (repChanged || psListSig(j.files) !== psListSig(ps.files)) {
       ps.files = j.files;
-      psRender();
-      window.scrollTo(0, y);
+      psRerenderKeepScroll();
     } else {
       psAutoStamp();
     }
