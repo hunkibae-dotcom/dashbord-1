@@ -352,6 +352,7 @@ function psRender() {
   if (failN) st.innerHTML += ` <b style="color:#DC2626">· 분류실패 ${failN}장 — 확인필요</b>`;
   const rpN = list.filter(f => f.rpAt).length;
   if (ps.stage === '분류완료') st.innerHTML += ` <b style="color:#2563EB">· 보고서 등록 ${rpN}장</b> / 미등록 ${list.length - rpN}장`;
+  if (typeof psAutoStamp === 'function') psAutoStamp();
 
   const grid = document.getElementById('psGrid');
   ps.view = list;   // 드래그 선택은 이 순서(화면에 보이는 순서) 기준으로 범위를 잡는다
@@ -523,6 +524,7 @@ gridEl.addEventListener('dragstart', e => {
   e.dataTransfer.effectAllowed = 'copy';
   e.dataTransfer.setData('application/x-fwork-photo', info);
   e.dataTransfer.setData('text/plain', 'fwork-photo:' + info);
+  ps.nativeDrag = true;   // 끄는 동안 자동 새로고침이 카드를 다시 그리면 끌기가 끊기므로 멈춘다
   const img = card.querySelector('.thumb img');
   if (img) e.dataTransfer.setDragImage(img, 40, 40);
 });
@@ -530,6 +532,7 @@ gridEl.addEventListener('dragstart', e => {
 // 끌기가 끝났을 때 결과 알림(진단, 2026-12-30: "여전히 안들어가지는데 안내문구 자체가 안나와") —
 // 받는 쪽이 놓기를 받아줬으면 dropEffect가 copy, 취소됐거나 받을 곳이 없었으면 none.
 function psDragEnd(e) {
+  ps.nativeDrag = false;
   const ok = e.dataTransfer && e.dataTransfer.dropEffect && e.dataTransfer.dropEffect !== 'none';
   console.log('[보고서로 끌기] 끝남, 결과:', e.dataTransfer && e.dataTransfer.dropEffect);
   psToast(ok ? '보고서 쪽에서 받았어요. 보고서 창에 사진 편집 화면이 떴는지 확인하세요.'
@@ -547,6 +550,7 @@ document.getElementById('viewImg').addEventListener('dragstart', e => {
   e.dataTransfer.effectAllowed = 'copy';
   e.dataTransfer.setData('application/x-fwork-photo', info);
   e.dataTransfer.setData('text/plain', 'fwork-photo:' + info);
+  ps.nativeDrag = true;
 });
 document.getElementById('viewImg').addEventListener('dragend', psDragEnd);
 
@@ -946,6 +950,54 @@ if (new URLSearchParams(location.search).get('shell') === '1') document.getEleme
 psSyncUi();
 if (psUrl()) psRefresh();
 else document.getElementById('psStatus').textContent = '서버 주소가 아직 설정되지 않았어요. 오른쪽 위 톱니바퀴에서 설정해 주세요.';
+
+// ── 1분마다 자동 새로고침(요청, 2026-12-30: "사진분류기에 1분 간격으로 자동 새로고침") ──
+// 새로고침 버튼(psLoadList)은 화면을 비웠다가 다시 그려서 스크롤이 맨 위로 가는데, 자동은
+// 몰래 받아 와서 "바뀐 게 있을 때만" 스크롤 위치를 지킨 채 다시 그린다.
+// 다음 상황에서는 이번 차례를 건너뛴다:
+//   - 창이 안 보일 때(다른 탭 등)
+//   - 범위 선택 중이거나 보고서로 끌고 있을 때
+//   - 업로드·다운로드·크게 보기·설정 창이 떠 있을 때
+const PS_AUTO_MS = 60000;
+ps.nativeDrag = false;
+ps.lastAuto = null;
+function psListSig(files) {
+  return files.map(f => [f.id, f.name, f.memo || '', f.rpAt || '', f.rpTo || ''].join('|')).join('\n');
+}
+async function psAutoRefresh() {
+  if (!psUrl() || document.hidden || drag.on || ps.nativeDrag) return;
+  if (document.querySelector('.overlay.show')) return;
+  const seq = ps.listSeq, stage = ps.stage, fac = ps.fac;
+  try {
+    psLoadCounts();
+    const j = await psGet({ action: 'list', stage: stage, fac: fac, kind: 'all' });
+    // 받는 사이 탭을 바꿨거나, 끌기·창 열기를 시작했으면 버린다(다음 차례에 다시)
+    if (seq !== ps.listSeq || stage !== ps.stage || fac !== ps.fac) return;
+    if (drag.on || ps.nativeDrag || document.querySelector('.overlay.show')) return;
+    ps.lastAuto = new Date();
+    if (psListSig(j.files) !== psListSig(ps.files)) {
+      const y = window.scrollY;
+      ps.files = j.files;
+      psRender();
+      window.scrollTo(0, y);
+    } else {
+      psAutoStamp();
+    }
+  } catch (e) { /* 자동은 조용히 넘어가고 다음 차례에 다시 */ }
+}
+function psAutoStamp() {
+  const st = document.getElementById('psStatus');
+  if (!st || !ps.lastAuto) return;
+  let s = st.querySelector('.autostamp');
+  if (!s) { s = document.createElement('span'); s.className = 'autostamp'; s.style.cssText = 'color:var(--label);font-size:11px;margin-left:8px;'; st.appendChild(s); }
+  const d = ps.lastAuto;
+  s.textContent = `· 자동 새로고침 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} (1분마다)`;
+}
+setInterval(psAutoRefresh, PS_AUTO_MS);
+// 다른 탭에 있다 돌아오면 1분을 기다리지 않고 바로 한 번
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ps.lastAuto && Date.now() - ps.lastAuto > PS_AUTO_MS) psAutoRefresh();
+});
 </script>
 </body>
 </html>
