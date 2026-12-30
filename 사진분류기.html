@@ -391,7 +391,7 @@ async function psLoadList() {
 function psRefresh() {
   psLoadCounts(); psLoadList();
   // 보고서 업로드 여부는 목록과 따로 받아 오고, 바뀌었으면 그 자리에서 다시 그린다
-  psLoadReport().then(changed => { if (changed && ps.files.length) psRerenderKeepScroll(); });
+  psLoadReport().then(changed => { if (changed && ps.files.length && !drag.on && !ps.nativeDrag) psRerenderKeepScroll(); });
 }
 function psRerenderKeepScroll() { const y = window.scrollY; psRender(); window.scrollTo(0, y); }
 
@@ -420,6 +420,7 @@ function psRender() {
     : ` <span style="color:var(--label)">· 보고서 업로드 여부 확인 중…</span>`;
   if (typeof psAutoStamp === 'function') psAutoStamp();
 
+  ps.repSigShown = ps.repSig;   // 이 보고서 상태로 화면을 그렸다(자동 새로고침이 비교에 씀)
   const grid = document.getElementById('psGrid');
   ps.view = list;   // 드래그 선택은 이 순서(화면에 보이는 순서) 기준으로 범위를 잡는다
   // 목록에서 사라진(삭제·다른 탭) 사진은 선택에서도 뺀다
@@ -1046,7 +1047,7 @@ async function psAutoRefresh() {
     if (seq !== ps.listSeq || stage !== ps.stage || fac !== ps.fac) return;
     if (drag.on || ps.nativeDrag || document.querySelector('.overlay.show')) return;
     ps.lastAuto = new Date();
-    if (repChanged || psListSig(j.files) !== psListSig(ps.files)) {
+    if (repChanged || ps.repSig !== ps.repSigShown || psListSig(j.files) !== psListSig(ps.files)) {
       ps.files = j.files;
       psRerenderKeepScroll();
     } else {
