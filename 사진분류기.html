@@ -95,6 +95,13 @@
   .card .failwhy { color:#DC2626; font-size:11px; }
   /* 보고서 등록 표시(요청, 2026-12-30: "보고서탭에 등록했다면 등록한 사진인지 확인여부가 필요해") —
      품질검사 보고서에서 이 사진을 자르기 확정하면 드라이브 파일 속성(rpAt/rpTo)에 기록된다. */
+  /* 보고서 업로드완료(요청, 2026-12-30: "실시간으로 품질검사 보고서를 감지하며 해당사진이 보고서에
+     업로드되어있다면 초록색의 체크표시") — 충주1·충주2 보고서 데이터(getReportData)와 이름(코드·색상·검/포)으로 대조 */
+  .card .uptag { position:absolute; left:7px; top:40px; z-index:2; background:#16A34A; color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:10px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .card.upc { box-shadow:0 0 0 2px #16A34A; }
+  .card.upc.sel { box-shadow:0 0 0 3px var(--f1); }
+  .chip.upchip[data-up="done"].on { background:#16A34A; border-color:#16A34A; color:#fff; }
+  .chip.upchip[data-up="done"]:not(.on) i { color:#16A34A; }
   .card .rptag { position:absolute; left:7px; top:40px; z-index:2; background:#2563EB; color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:10px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
   .card .rpto { color:#2563EB; font-size:11px; font-weight:700; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .selbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 12px; font-size:13px; }
@@ -155,6 +162,9 @@
     <button class="chip kind-only" data-kind="all" onclick="psSetKind('all')">전체</button>
     <button class="chip kind-only" data-kind="검사사진" onclick="psSetKind('검사사진')">검사사진<span class="cnt"></span></button>
     <button class="chip kind-only" data-kind="포장사진" onclick="psSetKind('포장사진')">포장사진<span class="cnt"></span></button>
+    <span class="sep kind-only"></span>
+    <button class="chip kind-only upchip" data-up="done" onclick="psSetUp('done')"><i class="fa-solid fa-circle-check"></i> 업로드완료<span class="cnt"></span></button>
+    <button class="chip kind-only upchip" data-up="todo" onclick="psSetUp('todo')">미완료<span class="cnt"></span></button>
     <input class="search" id="psSearch" placeholder="이름으로 찾기 (예: MCIFAD)" oninput="psRender()">
     <button class="dl-btn kind-only" onclick="dlOpen()"><i class="fa-solid fa-download"></i> 다운로드</button>
   </div>
@@ -286,12 +296,58 @@ async function psPost(body, timeout) {
 function psSetStage(stage) { ps.stage = stage; ps.kind = 'all'; psSyncUi(); psLoadList(); }
 function psSetFac(fac) { ps.fac = fac; psSyncUi(); psLoadList(); }
 function psSetKind(kind) { ps.kind = kind; psSyncUi(); psRender(); }
+// 업로드완료/미완료 필터 — 이미 켜진 걸 다시 누르면 꺼진다(전체)
+function psSetUp(v) { ps.up = ps.up === v ? 'all' : v; psSyncUi(); psRender(); }
+
+// ── 품질검사 보고서 업로드 여부 ─────────────────────────────
+// 품질검사 대시보드와 같은 충주1·충주2 앱스 스크립트의 getReportData(보고서 항목별 사진 파일 id)를
+// 읽기만 한다. 사진 이름 "코드 색상 검/포"에서 코드·색상·종류를 뽑아, 같은 코드·색상 품목의
+// 제품사진(검) / 포장완료 사진(포) 칸에 사진이 올라가 있으면 "업로드완료"로 본다.
+// 같은 코드 사진이 여러 장(검, 검 2…)이면 모두 같은 상태로 표시된다(어느 장을 썼는지는 보고서가 모름).
+const PS_QC_URLS = [
+  'https://script.google.com/macros/s/AKfycbwYdh83ZiA0PeJKuFacq7ZOJEBwsg1J-6B1PP0-vUGrI76kYNVypaKRJpcP0zY5mqNL/exec', // 충주1
+  'https://script.google.com/macros/s/AKfycbxedh1oqiQsvdbYl7ccKaamWhiDvsCYklEDSYHW7YPyw34t5ASYjH9yOSt1SpH1A0X_/exec'  // 충주2
+];
+ps.rep = null;      // Map: "코드|색상|product" → [건명…], 색상 없는 이름용 "코드||product"도 같이
+ps.repSig = '';
+ps.up = 'all';
+async function psLoadReport() {
+  const results = await Promise.all(PS_QC_URLS.map(u =>
+    fetch(u + '?action=getReportData', { signal: AbortSignal.timeout(60000) }).then(r => r.json()).catch(() => null)));
+  if (results.some(j => !j || j.status !== 'success')) return false;   // 하나라도 실패하면 이전 값 유지
+  const m = new Map();
+  const add = (k, round) => { if (!m.has(k)) m.set(k, []); if (round && !m.get(k).includes(round)) m.get(k).push(round); };
+  results.forEach(j => Object.values(j.items || {}).forEach(x => {
+    const code = String(x.단품코드 || '').trim().toUpperCase(), color = String(x.색상 || '').trim().toUpperCase();
+    if (!code) return;
+    if (x.productPhotoId) { add(code + '|' + color + '|product', x.건명); add(code + '||product', x.건명); }
+    if (x.packagePhotoId) { add(code + '|' + color + '|package', x.건명); add(code + '||package', x.건명); }
+  }));
+  const sig = [...m.keys()].sort().join(',');
+  const changed = sig !== ps.repSig;
+  ps.rep = m; ps.repSig = sig;
+  return changed;
+}
+// 사진 이름 → { code, color, side }  예) "CABX2107003 BE 검.jpg", "CODE 검 2.jpg"
+function psParseName(name) {
+  const mm = String(name || '').match(/^(\S+)\s+(?:(\S+)\s+)?(검|포)(?:\s+\d+)?\.[A-Za-z]+$/);
+  if (!mm) return null;
+  return { code: mm[1].toUpperCase(), color: (mm[2] || '').toUpperCase(), side: mm[3] === '검' ? 'product' : 'package' };
+}
+// null = 아직 모름(보고서 못 받음/이름 규칙 밖), 배열 = 업로드완료(건명 목록), false = 미완료
+function psUpState(f) {
+  if (!ps.rep || ps.stage !== '분류완료') return null;
+  const p = psParseName(f.name);
+  if (!p) return null;
+  return ps.rep.get(p.code + '|' + p.color + '|' + p.side) || false;
+}
 
 function psSyncUi() {
   document.getElementById('tabUn').classList.toggle('on', ps.stage === '미분류');
   document.getElementById('tabDone').classList.toggle('on', ps.stage === '분류완료');
   document.querySelectorAll('.chip[data-fac]').forEach(b => b.classList.toggle('on', b.dataset.fac === ps.fac));
   document.querySelectorAll('.chip[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === ps.kind));
+  document.querySelectorAll('.chip[data-up]').forEach(b => b.classList.toggle('on', b.dataset.up === ps.up));
   document.querySelectorAll('.kind-only').forEach(el => el.style.display = ps.stage === '분류완료' ? '' : 'none');
   psRenderCounts();
 }
