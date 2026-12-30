@@ -1688,6 +1688,14 @@ try {
   <div style="background:var(--panel);border-radius:18px;padding:16px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:12px;">
     <div id="rpCropStage" style="position:relative;width:100%;height:320px;background:#000;border-radius:12px;overflow:hidden;touch-action:none;">
       <img id="rpPhotoEditImg" style="position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none;">
+      <!-- 미세 회전 중에만 살짝 보이는 격자(요청, 2026-12-30: "회전할때 격자 그리드 선이
+           약간 보였으면 좋겠어 그래야 수평을 잘 맞출거 같아") — 수평/수직 기준선 역할. -->
+      <div id="rpRotateGrid" style="position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;">
+        <div style="position:absolute;left:33.333%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.55);"></div>
+        <div style="position:absolute;left:66.666%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.55);"></div>
+        <div style="position:absolute;top:33.333%;left:0;right:0;height:1px;background:rgba(255,255,255,.55);"></div>
+        <div style="position:absolute;top:66.666%;left:0;right:0;height:1px;background:rgba(255,255,255,.55);"></div>
+      </div>
       <div id="rpCropBox" onpointerdown="_rpCropPointerDown(event,'move')" style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move;touch-action:none;">
         <div onpointerdown="_rpCropPointerDown(event,'tl')" style="position:absolute;left:-9px;top:-9px;width:22px;height:22px;background:#fff;border-radius:50%;cursor:nwse-resize;touch-action:none;"></div>
         <div onpointerdown="_rpCropPointerDown(event,'tr')" style="position:absolute;right:-9px;top:-9px;width:22px;height:22px;background:#fff;border-radius:50%;cursor:nesw-resize;touch-action:none;"></div>
