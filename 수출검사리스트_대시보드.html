@@ -7028,7 +7028,10 @@ function _rpOnPhotoFileChosen(input) {
 }
 // 카메라/갤러리로 고른 파일이든, 칸에 바로 드래그해서 놓은 파일이든 이 함수 하나로
 // 모아서 편집(자르기) 단계로 넘긴다.
-function _rpLoadPhotoFileIntoEditor(file) {
+function _rpLoadPhotoFileIntoEditor(file, psSrc) {
+  // 사진 분류기에서 온 사진일 때만 psSrc가 넘어온다 — 다른 경로(갤러리·촬영·파일 끌기·다시찍기)로
+  // 편집창에 사진이 들어오면 기억을 지워서 엉뚱한 분류기 사진에 등록 표시가 붙지 않게 한다.
+  _rpPsSource = psSrc || null;
   const reader = new FileReader();
   reader.onload = function(e) {
     _rpPendingPhotoDataUrl = e.target.result;
@@ -7164,10 +7167,8 @@ async function _rpPsLoadIntoEditor(key, side, fileId, name) {
     closeRpPhotoPicker();
     closeRpPhotoAction();
     closeRpPsFinder();
-    closeRpPhotoEdit();   // 이전 편집창 정리(_rpPsSource 초기화 포함) 후 이번 사진을 기억
     _rpPhotoActionKey = key; _rpPhotoActionSide = side;
-    _rpPsSource = { id: fileId, key: key, side: side };
-    _rpLoadPhotoFileIntoEditor(blob);
+    _rpLoadPhotoFileIntoEditor(blob, { id: fileId, key: key, side: side });
   } catch (e) {
     _rpShowToast('⚠ 사진을 받지 못했어요: ' + e.message, true);
   }
