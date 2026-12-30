@@ -6158,7 +6158,10 @@ async function _rpUploadPhotoToServer(key, side, dataUrl) {
       body: JSON.stringify({
         action: 'uploadReportPhoto', key: key, side: side, dataUrl: dataUrl,
         round: sel.item.건명 || '', code: sel.item.단품코드 || '', color: sel.item.색상 || '',
-        qty: String(sel.item.수량 != null ? sel.item.수량 : '')
+        qty: String(sel.item.수량 != null ? sel.item.수량 : ''),
+        // 사진 분류기 원본(있을 때만) — 보고서 시트 15(제품)·16(포장)열에 "id|이름"으로 저장
+        srcId: (sel[side + 'PhotoSrc'] && sel[side + 'PhotoSrc'].id) || '',
+        srcName: (sel[side + 'PhotoSrc'] && sel[side + 'PhotoSrc'].name) || ''
       }),
       signal: AbortSignal.timeout(30000)
     });
@@ -7176,7 +7179,7 @@ async function _rpPsLoadIntoEditor(key, side, fileId, name) {
     closeRpPhotoAction();
     closeRpPsFinder();
     _rpPhotoActionKey = key; _rpPhotoActionSide = side;
-    _rpLoadPhotoFileIntoEditor(blob, { id: fileId, key: key, side: side });
+    _rpLoadPhotoFileIntoEditor(blob, { id: fileId, name: name || j.name || '', key: key, side: side });
   } catch (e) {
     _rpShowToast('⚠ 사진을 받지 못했어요: ' + e.message, true);
   }
@@ -7448,6 +7451,11 @@ function rpPhotoEditConfirm() {
   if (!_reportSelected[key]) return;
   if (side === 'product') _reportSelected[key].productPhoto = rec;
   else _reportSelected[key].packagePhoto = rec;
+  // 어느 원본 사진을 썼는지(요청, 2026-12-30: "보고서에 어느 사진을 썼는지 기록") — 사진 분류기에서
+  // 가져온 사진이면 그 드라이브 파일 id·이름, 아니면(갤러리·촬영·파일) null. 서버 업로드 때 같이 보내서
+  // 보고서 시트 15·16열에 남는다(재시도·수정창 저장 경로도 이 값을 그대로 읽어 간다).
+  const psSrcNow = _rpPsSource && _rpPsSource.key === key && _rpPsSource.side === side ? _rpPsSource : null;
+  _reportSelected[key][side + 'PhotoSrc'] = psSrcNow ? { id: psSrcNow.id, name: psSrcNow.name || '' } : null;
   // 사진처럼 무거운 저장은 기존엔 300ms 디바운스를 거쳤는데, 자르기를 확정하자마자
   // 앱을 배경으로 보내거나 화면을 벗어나면 이 기기 localStorage 저장조차 못 끝내고
   // 날아가버릴 수 있었다(요청, 2026-12-03: "앱에서 사진을 업데이트했는데 나중에보면
