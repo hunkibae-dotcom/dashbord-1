@@ -95,7 +95,7 @@
   .card .failwhy { color:#DC2626; font-size:11px; }
   /* 보고서 등록 표시(요청, 2026-12-30: "보고서탭에 등록했다면 등록한 사진인지 확인여부가 필요해") —
      품질검사 보고서에서 이 사진을 자르기 확정하면 드라이브 파일 속성(rpAt/rpTo)에 기록된다. */
-  .card .rptag { position:absolute; left:7px; bottom:calc(100% - 7px - 26px - 30px); z-index:2; background:#2563EB; color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:10px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .card .rptag { position:absolute; left:7px; top:40px; z-index:2; background:#2563EB; color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:10px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
   .card .rpto { color:#2563EB; font-size:11px; font-weight:700; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .selbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 12px; font-size:13px; }
   .selbar .n { font-weight:800; color:var(--f1); }
@@ -338,12 +338,13 @@ function psRefresh() { psLoadCounts(); psLoadList(); }
 let psObserver = null;
 // 분류 실패 메모: GAS move(stage=미분류, 같은 공장, 이름 그대로)로 memo="분류실패: 이유"를 달아 둔 사진
 function psIsFail(f) { return /^분류실패/.test(String(f.memo || '')); }
+function psMD(iso) { const d = new Date(iso); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate(); }
 function psFailWhy(f) { return String(f.memo || '').replace(/^분류실패\s*[:：]?\s*/, '').trim(); }
 function psRender() {
   const q = document.getElementById('psSearch').value.trim().toLowerCase();
   let list = ps.files;
   if (ps.stage === '분류완료' && ps.kind !== 'all') list = list.filter(f => f.kind === ps.kind);
-  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '') + ' ' + (f.memo || '')).toLowerCase().includes(q));
+  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '') + ' ' + (f.memo || '') + (f.rpAt ? ' 보고서등록 등록됨 ' + (f.rpTo || '') : ' 미등록')).toLowerCase().includes(q));
 
   const st = document.getElementById('psStatus');
   st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
@@ -365,11 +366,13 @@ function psRender() {
     const fail = ps.stage === '미분류' && psIsFail(f);
     const failHtml = fail ? `<div class="failtag">⚠ 분류실패 확인필요</div>` +
       (psFailWhy(f) ? `<div class="failwhy">${esc(psFailWhy(f))}</div>` : '') : '';
+    const rpHtml = f.rpAt ? `<div class="rpto" title="${esc(f.rpTo || '')}">↳ ${esc(f.rpTo || '')}</div>` : '';
     return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}${fail ? ' failc' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
+      ${f.rpAt ? `<div class="rptag">✔ 보고서 등록됨 ${esc(psMD(f.rpAt))}</div>` : ''}
       <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 끌어서 보고서로</div>
       <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
-      <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div>${failHtml}</div>
+      <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div>${failHtml}${rpHtml}</div>
     </div>`;
   }).join('');
 
