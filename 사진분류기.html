@@ -400,14 +400,19 @@ function psRender() {
   const q = document.getElementById('psSearch').value.trim().toLowerCase();
   let list = ps.files;
   if (ps.stage === '분류완료' && ps.kind !== 'all') list = list.filter(f => f.kind === ps.kind);
-  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '') + ' ' + (f.memo || '') + (f.rpAt ? ' 보고서등록 등록됨 ' + (f.rpTo || '') : ' 미등록')).toLowerCase().includes(q));
+  if (q) list = list.filter(f => (f.name + ' ' + (f.origName || '') + ' ' + (f.memo || '') + (f.rpTo ? ' ' + f.rpTo : '') + (psUpState(f) ? ' 업로드완료' : psUpState(f) === false ? ' 미완료' : '')).toLowerCase().includes(q));
+  // 업로드완료/미완료 개수는 그 필터를 걸기 "전" 기준(버튼 옆 숫자)
+  const upDone = list.filter(f => psUpState(f)).length, upTodo = list.filter(f => psUpState(f) === false).length;
+  document.querySelectorAll('.chip[data-up]').forEach(b => { b.querySelector('.cnt').textContent = ps.rep ? (b.dataset.up === 'done' ? upDone : upTodo) : '…'; });
+  if (ps.stage === '분류완료' && ps.up !== 'all' && ps.rep) list = list.filter(f => ps.up === 'done' ? psUpState(f) : psUpState(f) === false);
 
   const st = document.getElementById('psStatus');
-  st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
+  st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''}${ps.stage === '분류완료' && ps.up !== 'all' ? ' · ' + (ps.up === 'done' ? '업로드완료' : '미완료') : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
   const failN = ps.stage === '미분류' ? list.filter(psIsFail).length : 0;
   if (failN) st.innerHTML += ` <b style="color:#DC2626">· 분류실패 ${failN}장 — 확인필요</b>`;
-  const rpN = list.filter(f => f.rpAt).length;
-  if (ps.stage === '분류완료') st.innerHTML += ` <b style="color:#2563EB">· 보고서 등록 ${rpN}장</b> / 미등록 ${list.length - rpN}장`;
+  if (ps.stage === '분류완료') st.innerHTML += ps.rep
+    ? ` <b style="color:#16A34A">· 보고서 업로드완료 ${upDone}장</b> / 미완료 ${upTodo}장`
+    : ` <span style="color:var(--label)">· 보고서 업로드 여부 확인 중…</span>`;
   if (typeof psAutoStamp === 'function') psAutoStamp();
 
   const grid = document.getElementById('psGrid');
@@ -425,10 +430,12 @@ function psRender() {
     const fail = ps.stage === '미분류' && psIsFail(f);
     const failHtml = fail ? `<div class="failtag">⚠ 분류실패 확인필요</div>` +
       (psFailWhy(f) ? `<div class="failwhy">${esc(psFailWhy(f))}</div>` : '') : '';
-    const rpHtml = f.rpAt ? `<div class="rpto" title="${esc(f.rpTo || '')}">↳ ${esc(f.rpTo || '')}</div>` : '';
-    return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}${fail ? ' failc' : ''}" data-id="${f.id}" data-idx="${i}">
+    const rpHtml = f.rpAt ? `<div class="rpto" title="${esc(f.rpTo || '')}">↳ ${esc(psMD(f.rpAt))} ${esc(f.rpTo || '')}</div>` : '';
+    const up = psUpState(f);
+    const upHtml = up ? `<div class="uptag" title="보고서 건명: ${esc(up.join(', '))}"><i class="fa-solid fa-circle-check"></i> 보고서 업로드완료</div>` : '';
+    return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}${fail ? ' failc' : ''}${up ? ' upc' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
-      ${f.rpAt ? `<div class="rptag">✔ 보고서 등록됨 ${esc(psMD(f.rpAt))}</div>` : ''}
+      ${upHtml}
       <div class="dragh" draggable="true" title="끌어서 품질검사 보고서의 사진 칸에 놓으세요"><i class="fa-solid fa-up-down-left-right"></i> 끌어서 보고서로</div>
       <div class="thumb">${ps.thumbs[f.id] ? `<img src="${ps.thumbs[f.id]}" alt="" draggable="false">` : '<i class="fa-regular fa-image"></i>'}</div>
       <div class="meta"><div class="nm">${tags}${esc(f.name)}</div><div class="sm">${sub}</div>${failHtml}${rpHtml}</div>
