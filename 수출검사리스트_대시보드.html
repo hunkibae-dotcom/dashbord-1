@@ -7111,6 +7111,21 @@ function _rpPsReadDrag(dt) {
   try { const o = JSON.parse(raw); return o && o.id ? o : null; } catch (e) { return null; }
 }
 
+// 사진 분류기에서 가져와 지금 편집창에 띄운 사진 { id, key, side } — 확정하면 분류기에 등록 표시
+let _rpPsSource = null;
+function _rpPsMarkUsed(fileId, key, side) {
+  const it = _rpFindByKey(key) || (_reportSelected[key] && _reportSelected[key].item) || {};
+  const to = [it.건명, it.단품코드, it.색상].filter(Boolean).join(' ') + ' ' + (side === 'package' ? '포장' : '제품');
+  fetch(PS_GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'markUsed', id: fileId, to: to }) })
+    .then(r => r.json())
+    .then(j => {
+      if (j.status !== 'success') { console.warn('[사진 분류기 등록표시 실패]', j.message); return; }
+      const c = (_rpPsCache || []).find(p => p.id === fileId);
+      if (c) { c.rpAt = new Date().toISOString(); c.rpTo = to; }
+    })
+    .catch(e => console.warn('[사진 분류기 등록표시 실패]', e));
+}
+
 async function _rpDropImageUrl(dt, key, side) {
   let url = '';
   try {
@@ -7149,7 +7164,9 @@ async function _rpPsLoadIntoEditor(key, side, fileId, name) {
     closeRpPhotoPicker();
     closeRpPhotoAction();
     closeRpPsFinder();
+    closeRpPhotoEdit();   // 이전 편집창 정리(_rpPsSource 초기화 포함) 후 이번 사진을 기억
     _rpPhotoActionKey = key; _rpPhotoActionSide = side;
+    _rpPsSource = { id: fileId, key: key, side: side };
     _rpLoadPhotoFileIntoEditor(blob);
   } catch (e) {
     _rpShowToast('⚠ 사진을 받지 못했어요: ' + e.message, true);
@@ -7338,6 +7355,7 @@ function _rpCropPointerUp() {
 function closeRpPhotoEdit() {
   document.getElementById('rpPhotoEditModal').style.display = 'none';
   _rpPendingPhotoDataUrl = null;
+  _rpPsSource = null;   // 편집창이 닫히면(확정이든 취소든) "사진 분류기에서 온 사진" 기억도 끝
   _rpCropImgRect = null; _rpCropBox = null; _rpCropDrag = null;
   const img = document.getElementById('rpPhotoEditImg');
   if (img) img.style.transform = ''; // 미세 회전 슬라이더를 드래그 중(커밋 전)에 닫아도 다음에 열 때 깨끗한 상태로
@@ -7425,6 +7443,9 @@ function rpPhotoEditConfirm() {
   // 큐에만 쌓아둔다 — 보고서 탭(저장 버튼 없는 실시간 화면)에서 올린 거면 예전처럼 즉시.
   if (_miCurrent && _miKey(_miCurrent) === key) _miPendingPhotoActions[side] = { action: 'upload', dataUrl: rec.dataUrl };
   else _rpUploadPhotoToServerTracked(key, side, rec.dataUrl);
+  // 사진 분류기에서 가져온 사진이면 분류기 쪽에 "보고서 등록됨" 표시를 남긴다(요청, 2026-12-30)
+  const psSrc = _rpPsSource;
+  if (psSrc && psSrc.key === key && psSrc.side === side) _rpPsMarkUsed(psSrc.id, key, side);
   closeRpPhotoEdit();
   _rpRefreshRow(key);
 }
