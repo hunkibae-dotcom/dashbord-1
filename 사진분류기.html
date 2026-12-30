@@ -518,6 +518,16 @@ gridEl.addEventListener('dragstart', e => {
   if (img) e.dataTransfer.setDragImage(img, 40, 40);
 });
 
+// 끌기가 끝났을 때 결과 알림(진단, 2026-12-30: "여전히 안들어가지는데 안내문구 자체가 안나와") —
+// 받는 쪽이 놓기를 받아줬으면 dropEffect가 copy, 취소됐거나 받을 곳이 없었으면 none.
+function psDragEnd(e) {
+  const ok = e.dataTransfer && e.dataTransfer.dropEffect && e.dataTransfer.dropEffect !== 'none';
+  console.log('[보고서로 끌기] 끝남, 결과:', e.dataTransfer && e.dataTransfer.dropEffect);
+  psToast(ok ? '보고서 쪽에서 받았어요. 보고서 창에 사진 편집 화면이 떴는지 확인하세요.'
+             : '⚠ 놓기가 취소됐어요(받는 곳이 없었음).<br>보고서 표의 <b>제품 / 포장완료 사진 칸 바로 위</b>에서 손을 떼 주세요.');
+}
+gridEl.addEventListener('dragend', e => { if (e.target.closest && e.target.closest('.dragh')) psDragEnd(e); });
+
 // 크게 보기 창의 사진을 끌어도 보고서로 보낼 수 있게(버그 수정, 2026-12-30: "드래그하고
 // 넣기전까진 인식하는거같은데 업로드를 못하는거 같아") — 브라우저 기본 그림 끌기는 미리보기
 // 그림 주소만 실려서 보고서가 어떤 사진인지 몰랐다. 손잡이와 같은 정보를 실어 보낸다.
@@ -529,6 +539,7 @@ document.getElementById('viewImg').addEventListener('dragstart', e => {
   e.dataTransfer.setData('application/x-fwork-photo', info);
   e.dataTransfer.setData('text/plain', 'fwork-photo:' + info);
 });
+document.getElementById('viewImg').addEventListener('dragend', psDragEnd);
 
 // 손잡이를 끌지 않고 그냥 누르면 아무 반응이 없어 헷갈린다(요청, 2026-12-30: "보고서로라는
 // 버튼 반응이없는데") — 사용법 안내를 잠깐 띄운다.
