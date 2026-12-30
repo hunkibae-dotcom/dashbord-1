@@ -98,6 +98,7 @@
   /* 보고서 업로드완료(요청, 2026-12-30: "실시간으로 품질검사 보고서를 감지하며 해당사진이 보고서에
      업로드되어있다면 초록색의 체크표시") — 충주1·충주2 보고서 데이터(getReportData)와 이름(코드·색상·검/포)으로 대조 */
   .card .uptag { position:absolute; left:7px; top:40px; z-index:2; background:#16A34A; color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:10px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .card .uptag.guess { background:#86EFAC; color:#14532D; }
   .card.upc { box-shadow:0 0 0 2px #16A34A; }
   .card.upc.sel { box-shadow:0 0 0 3px var(--f1); }
   .chip.upchip[data-up="done"].on { background:#16A34A; border-color:#16A34A; color:#fff; }
@@ -315,15 +316,22 @@ async function psLoadReport() {
   const results = await Promise.all(PS_QC_URLS.map(u =>
     fetch(u + '?action=getReportData', { signal: AbortSignal.timeout(60000) }).then(r => r.json()).catch(() => null)));
   if (results.some(j => !j || j.status !== 'success')) return false;   // 하나라도 실패하면 이전 값 유지
-  const m = new Map();
-  const add = (k, round) => { if (!m.has(k)) m.set(k, []); if (round && !m.get(k).includes(round)) m.get(k).push(round); };
+  // m: 원본 기록이 "없는" 보고서 사진(예전·갤러리·촬영)만 — 코드·색상·종류로 추정할 수밖에 없는 것
+  // exact: 원본 기록이 있는 보고서 사진 — 사진 분류기 파일 id로 정확히(요청, 2026-12-30 B안)
+  const m = new Map(), exact = new Map();
+  const add = (map, k, round) => { if (!map.has(k)) map.set(k, []); if (round && !map.get(k).includes(round)) map.get(k).push(round); };
   results.forEach(j => Object.values(j.items || {}).forEach(x => {
     const code = String(x.단품코드 || '').trim().toUpperCase(), color = String(x.색상 || '').trim().toUpperCase();
-    if (!code) return;
-    if (x.productPhotoId) { add(code + '|' + color + '|product', x.건명); add(code + '||product', x.건명); }
-    if (x.packagePhotoId) { add(code + '|' + color + '|package', x.건명); add(code + '||package', x.건명); }
+    [['product', x.productPhotoId, x.productSrc], ['package', x.packagePhotoId, x.packageSrc]].forEach(([side, photoId, src]) => {
+      if (!photoId) return;
+      const srcId = String(src || '').split('|')[0];
+      if (srcId) { add(exact, srcId, x.건명); return; }
+      if (!code) return;
+      add(m, code + '|' + color + '|' + side, x.건명); add(m, code + '||' + side, x.건명);
+    });
   }));
-  const sig = [...m.keys()].sort().join(',');
+  ps.repExact = exact;
+  const sig = [...m.keys()].sort().join(',') + '#' + [...exact.keys()].sort().join(',');
   const changed = sig !== ps.repSig;
   ps.rep = m; ps.repSig = sig;
   return changed;
@@ -334,12 +342,17 @@ function psParseName(name) {
   if (!mm) return null;
   return { code: mm[1].toUpperCase(), color: (mm[2] || '').toUpperCase(), side: mm[3] === '검' ? 'product' : 'package' };
 }
-// null = 아직 모름(보고서 못 받음/이름 규칙 밖), 배열 = 업로드완료(건명 목록), false = 미완료
+// null = 아직 모름(보고서 못 받음), false = 미완료,
+// { exact:true, rounds } = 보고서가 "이 파일"을 썼다고 기록됨(정확)
+// { exact:false, rounds } = 같은 코드·색상·종류 품목에 원본 기록 없는 사진이 있음(추정)
 function psUpState(f) {
   if (!ps.rep || ps.stage !== '분류완료') return null;
+  const ex = ps.repExact && ps.repExact.get(f.id);
+  if (ex) return { exact: true, rounds: ex };
   const p = psParseName(f.name);
-  if (!p) return null;
-  return ps.rep.get(p.code + '|' + p.color + '|' + p.side) || false;
+  if (!p) return false;
+  const r = ps.rep.get(p.code + '|' + p.color + '|' + p.side);
+  return r ? { exact: false, rounds: r } : false;
 }
 
 function psSyncUi() {
@@ -438,7 +451,9 @@ function psRender() {
       (psFailWhy(f) ? `<div class="failwhy">${esc(psFailWhy(f))}</div>` : '') : '';
     const rpHtml = f.rpAt ? `<div class="rpto" title="${esc(f.rpTo || '')}">↳ ${esc(psMD(f.rpAt))} ${esc(f.rpTo || '')}</div>` : '';
     const up = psUpState(f);
-    const upHtml = up ? `<div class="uptag" title="보고서 건명: ${esc(up.join(', '))}"><i class="fa-solid fa-circle-check"></i> 보고서 업로드완료</div>` : '';
+    const upHtml = !up ? '' : up.exact
+      ? `<div class="uptag" title="보고서가 이 사진 파일을 사용함 · 건명: ${esc(up.rounds.join(', '))}"><i class="fa-solid fa-circle-check"></i> 보고서 업로드완료</div>`
+      : `<div class="uptag guess" title="같은 코드·색상 품목에 사진이 있지만 어느 파일인지 기록 없음(예전 업로드 또는 갤러리·촬영) · 건명: ${esc(up.rounds.join(', '))}"><i class="fa-solid fa-circle-check"></i> 업로드완료(추정)</div>`;
     return `<div class="card${ps.sel.has(f.id) ? ' sel' : ''}${fail ? ' failc' : ''}${up ? ' upc' : ''}" data-id="${f.id}" data-idx="${i}">
       <div class="ck"><i class="fa-solid fa-check"></i></div>
       ${upHtml}
