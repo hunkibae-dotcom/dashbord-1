@@ -7413,9 +7413,13 @@ function _rpFineRotatePreview(val) {
   if (label) label.textContent = deg + '°';
   const img = document.getElementById('rpPhotoEditImg');
   if (img) img.style.transform = deg ? ('rotate(' + deg + 'deg)') : '';
+  const grid = document.getElementById('rpRotateGrid');
+  if (grid) grid.style.opacity = '1';
 }
 function _rpFineRotateCommit(val) {
   const deg = Number(val) || 0;
+  const grid = document.getElementById('rpRotateGrid');
+  if (grid) grid.style.opacity = '0';
   const img = document.getElementById('rpPhotoEditImg');
   if (!deg) { img.style.transform = ''; return; }
   const rec = _rpRasterizePhoto(img, deg);
