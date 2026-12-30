@@ -7058,6 +7058,7 @@ function _rpPhotoBoxDragLeave(e) {
 function _rpPhotoBoxDrop(e, key, side) {
   e.preventDefault();
   e.currentTarget.style.outline = '';
+  console.log('[보고서 사진 끌어놓기] 사진칸 도착', key, side, e.dataTransfer ? [...e.dataTransfer.types] : []);
   const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   // 버그 수정(2026-12-29: "드래그해서 바로기입하는기능 업로드가안되는데") — 일부
   // 폴더(네트워크 드라이브/클라우드 동기화 폴더 등)에서 드래그한 파일은 OS가
@@ -7258,6 +7259,14 @@ function _rpPsPick(id) {
 // 이미 위에서 처리되고 나서 버블링되므로 서로 안 부딪힌다).
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => e.preventDefault());
+// 끌어다 놓기 진단(2026-12-30: "여전히 안들어가지는데 안내문구 자체가 안나와") — 사진 칸 말고
+// 다른 곳에 놓였을 때도 무엇이 왔는지 화면에 알려 줘서, 어디서 끊기는지 확인한다.
+document.addEventListener('drop', e => {
+  const dt = e.dataTransfer, types = dt ? [...dt.types] : [];
+  const inBox = e.target && e.target.closest && e.target.closest('[ondrop^="_rpPhotoBoxDrop"]');
+  console.log('[보고서 사진 끌어놓기] 놓은 곳:', e.target, '사진칸:', !!inBox, '형식:', types);
+  if (!inBox) _rpShowToast('⚠ 사진 칸 바깥에 놓였어요. 표의 제품/포장완료 사진 칸 위에 놓아 주세요. (받은 형식: ' + (types.join(', ') || '없음') + ')', true);
+}, true);
 
 // 이미지가 (다시) 로드될 때마다 스테이지 안에 전체가 보이도록 배치하고, 자르기
 // 사각형을 이미지 전체 크기로 초기화한다.
