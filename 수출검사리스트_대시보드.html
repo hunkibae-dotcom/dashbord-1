@@ -7639,7 +7639,6 @@ function toggleReportWritten(key, checked, el) {
     _reportSelected[sk].written = true;
     _reportSelected[sk].writtenAt = _rpTodayDisplayStr();
     _reportSelected[sk]._updatedAt = Date.now();
-    _reportChecked.add(sk);
     _rpDirtyMetaKeys.add(sk);
   });
   // 위 toggleReportHardware와 같은 이유로 디바운스 없이 즉시 저장
@@ -8473,7 +8472,8 @@ function toggleRpHeaderBulk(kind) {
     if (kind === 'written') {
       _reportSelected[key].written = newVal;
       if (newVal) {
-        _reportChecked.add(key);
+        // 요청(2026-12-30: "자동선택 되면안돼") — 작성완료 일괄처리가 PPTX 선택까지
+        // 같이 켜던 동작을 없앴다.
         _reportSelected[key].writtenAt = _rpTodayDisplayStr();
         // 묶음("...외N차수") 차수 — 위 toggleReportWritten과 같은 이유로 대표와 같이 완료 처리
         (_rpGroupKeyMap[key] || []).forEach(sk => {
@@ -8482,7 +8482,6 @@ function toggleRpHeaderBulk(kind) {
           _reportSelected[sk].written = true;
           _reportSelected[sk].writtenAt = _rpTodayDisplayStr();
           _reportSelected[sk]._updatedAt = Date.now();
-          _reportChecked.add(sk);
           _rpDirtyMetaKeys.add(sk);
           extraSyncKeys.push(sk);
         });
