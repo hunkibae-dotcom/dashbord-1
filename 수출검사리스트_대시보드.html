@@ -8699,6 +8699,31 @@ function _rpShowErrorBanner(message, retryLabel, onRetry) {
     document.getElementById(retryId).onclick = () => { banner.remove(); onRetry(); };
   }
 }
+// PPTX 생성 완료 후 "방금 생성한 품목을 작성완료 처리할까요?" 확인창 — 브라우저
+// 기본 confirm()은 20~30개씩 생성하느라 오래 걸려서 그 사이 다른 작업을 하다가
+// 무심코 넘겨버리기 쉬웠다(요청, 2026-12-30). 대시보드 안에서 직접 그리는 팝업으로
+// 바꿔서, 바깥을 클릭하거나 ESC를 눌러도 안 닫히고 "취소"/"작성완료 처리" 버튼을
+// 직접 눌러야만 닫히게 한다.
+function _rpShowWrittenConfirmModal(count, onConfirm, onCancel) {
+  const old = document.getElementById('rpWrittenConfirmModal');
+  if (old) old.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'rpWrittenConfirmModal';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+  overlay.innerHTML = `
+    <div style="background:var(--panel);border-radius:16px;padding:22px;max-width:360px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);">
+      <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:8px;">PPTX 생성 완료</div>
+      <div style="font-size:13.5px;color:var(--text-sub);line-height:1.5;margin-bottom:18px;">방금 생성한 ${count}개 품목을 작성완료 처리할까요?</div>
+      <div style="display:flex;gap:8px;">
+        <button id="rpWrittenConfirmCancel" style="flex:1;padding:12px;border-radius:10px;border:1.5px solid var(--border);background:var(--input-bg);color:var(--text);font-weight:700;cursor:pointer;">취소</button>
+        <button id="rpWrittenConfirmOk" style="flex:1;padding:12px;border-radius:10px;border:none;background:linear-gradient(135deg,#8B7CF0,#6D5CE8);color:#fff;font-weight:800;cursor:pointer;">작성완료 처리</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  document.getElementById('rpWrittenConfirmCancel').onclick = () => { overlay.remove(); if (onCancel) onCancel(); };
+  document.getElementById('rpWrittenConfirmOk').onclick = () => { overlay.remove(); onConfirm(); };
+}
 function _rpShowToast(message, isError) {
   const toast = document.createElement('div');
   toast.textContent = message;
