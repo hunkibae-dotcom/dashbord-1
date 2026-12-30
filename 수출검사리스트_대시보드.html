@@ -7610,10 +7610,9 @@ function toggleReportHardware(key, checked) {
   _rpRefreshRow(key);
 }
 
-// 작성완료 체크는 (사진/CBM/특이사항/철물과 달리) 선택(PPTX 대상)도 같이 켠다 —
-// "다 썼다"고 표시하는 항목은 보통 PPTX에도 포함하고 싶을 거란 실제 작업 흐름에 맞춘
-// 것. 체크를 다시 풀 때는 선택까지 같이 풀지는 않는다(실수로 PPTX 대상에서 빠지는 것
-// 방지 — 선택 해제는 항상 선택 칼럼에서 직접 하게 한다).
+// 작성완료 체크는 선택(PPTX 대상)과 완전히 별개다(요청, 2026-12-30: "자동선택
+// 되면안돼" — 예전엔 작성완료를 체크하면 선택도 같이 켜졌는데, 그 자동선택을 없앴다).
+// 선택은 언제나 선택 칼럼에서 직접 켜고 꺼야 한다.
 function toggleReportWritten(key, checked, el) {
   _rpEnsureRecord(key);
   if (!_reportSelected[key]) return;
