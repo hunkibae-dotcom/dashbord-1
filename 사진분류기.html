@@ -350,6 +350,8 @@ function psRender() {
   st.textContent = `${ps.fac}공장 ${ps.stage}${ps.stage === '분류완료' && ps.kind !== 'all' ? ' · ' + ps.kind : ''} — ${list.length}장` + (q ? ` (검색: "${q}")` : '');
   const failN = ps.stage === '미분류' ? list.filter(psIsFail).length : 0;
   if (failN) st.innerHTML += ` <b style="color:#DC2626">· 분류실패 ${failN}장 — 확인필요</b>`;
+  const rpN = list.filter(f => f.rpAt).length;
+  if (ps.stage === '분류완료') st.innerHTML += ` <b style="color:#2563EB">· 보고서 등록 ${rpN}장</b> / 미등록 ${list.length - rpN}장`;
 
   const grid = document.getElementById('psGrid');
   ps.view = list;   // 드래그 선택은 이 순서(화면에 보이는 순서) 기준으로 범위를 잡는다
