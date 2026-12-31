@@ -9311,7 +9311,12 @@ let RP_COUNTRY_CODE_MAP = {
 };
 function _rpCountryLabel(roundName) {
   if (!roundName) return '';
-  const code = roundName.split('-')[0].trim().toUpperCase();
+  // 버그 수정(요청, 2026-12-31: "건명 PNM외2차수인데 국가명이 안나온다") — 여러
+  // 차수를 합쳐 표기한 건명은 거래처 코드 뒤에 하이픈 없이 바로 "외2차수"가 붙어있어서
+  // (예: "PNM외2차수"), split('-')만으로는 그 전체가 코드로 잡혀 매칭에 실패했다.
+  // split 전에 이 접미사부터 떼어낸다(SPU 내수판정 쪽의 같은 처리와 동일한 정규식).
+  const stripped = roundName.trim().replace(/외\d+차수\s*$/, '');
+  const code = stripped.split('-')[0].trim().toUpperCase();
   return RP_COUNTRY_CODE_MAP[code] || '';
 }
 
