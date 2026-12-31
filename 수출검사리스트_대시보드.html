@@ -9293,7 +9293,11 @@ async function _rpResolvePhotoForSlide(sel, side, _retried) {
 // 건명 맨 앞 거래처 코드 → 국가. "추측"으로 표시된 항목은 확정된 값이 아니라서 뺐다
 // (거래처 기준표 확인, 2026-09-29). 여러 차수가 겹친 건명("FAM-NY-44")은 맨 앞
 // 코드만 기준으로 삼는다.
-const RP_COUNTRY_CODE_MAP = {
+// 아래는 그 수기 확인 결과를 그대로 박아둔 표인데, 2026-12-31 요청으로 더 정확하고
+// 정보가 많은 공개 조회 사이트(수출 거래처 코드북, taehyun8280.github.io)의 데이터를
+// 실시간으로 불러와 덮어쓴다 — 이 표는 그 연동이 실패했을 때만 쓰는 최후의 안전망으로
+// 남겨둔다(더 이상 수기로 갱신할 필요 없음).
+let RP_COUNTRY_CODE_MAP = {
   RF: '일본', UY: '일본', JIS: '중국', JAEI: '중국', SHAN: '중국',
   HMI: '인도', COR: '인도네시아', VAN: '싱가폴', AIO: '필리핀', JII: '자카르타',
   DLX: '파키스탄', ILTW: '대만', AW: '말레이시아', ANUN: '태국', RS: '스리랑카',
@@ -9310,6 +9314,48 @@ function _rpCountryLabel(roundName) {
   const code = roundName.split('-')[0].trim().toUpperCase();
   return RP_COUNTRY_CODE_MAP[code] || '';
 }
+
+// 수출 거래처 코드북(taehyun8280.github.io/export-dealer-codebook) 실시간 연동 —
+// 요청(2026-12-31): "실시간연동"으로 바꿔달라, code 칼럼은 거래처끼리 중복되는 값이
+// 있어 안 쓰고 dealer(거래처)/country(국가) 두 칼럼만 본다. dealer 칸엔 "JIS/JAEI"처럼
+// "/"로 거래처 여러 개가 한 번에 적힌 행도 있어 "/"로 나눠서 각각 매핑한다. 개인이
+// 만든 사이트라 나중에 주소가 바뀌거나 사라질 수 있으니, 마지막으로 성공한 결과를
+// 24시간 동안 로컬에 캐시해 매번 새로 못 받아와도 그 캐시를 쓰고, 캐시조차 없는
+// 첫 로드에서 네트워크까지 실패하면 그제서야 위 고정표(안전망)로 동작한다.
+const RP_COUNTRY_CODEBOOK_URL = 'https://taehyun8280.github.io/export-dealer-codebook/data.json';
+const RP_COUNTRY_CODEBOOK_CACHE_KEY = 'rp_country_codebook_cache_v1';
+const RP_COUNTRY_CODEBOOK_TTL_MS = 24 * 60 * 60 * 1000;
+function _rpApplyCodebookRows(rows) {
+  const map = {};
+  (rows || []).forEach(r => {
+    const country = (r && r.country || '').toString().trim();
+    const dealer = (r && r.dealer || '').toString().trim();
+    if (!country || !dealer) return;
+    dealer.split('/').forEach(part => {
+      const key = part.trim().toUpperCase();
+      if (key) map[key] = country;
+    });
+  });
+  if (Object.keys(map).length) RP_COUNTRY_CODE_MAP = map;
+}
+function _rpLoadCountryCodebook() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(RP_COUNTRY_CODEBOOK_CACHE_KEY) || 'null');
+    if (cached && Array.isArray(cached.rows) && (Date.now() - cached.at) < RP_COUNTRY_CODEBOOK_TTL_MS) {
+      _rpApplyCodebookRows(cached.rows);
+    }
+  } catch (e) { /* 캐시가 깨졌으면 무시하고 고정표/새 요청 결과로 진행 */ }
+  fetch(RP_COUNTRY_CODEBOOK_URL, { cache: 'no-store' })
+    .then(res => res.ok ? res.json() : Promise.reject())
+    .then(json => {
+      const rows = json && Array.isArray(json.rows) ? json.rows : null;
+      if (!rows) return;
+      _rpApplyCodebookRows(rows);
+      try { localStorage.setItem(RP_COUNTRY_CODEBOOK_CACHE_KEY, JSON.stringify({ at: Date.now(), rows: rows })); } catch (e) {}
+    })
+    .catch(() => { /* 네트워크 실패 — 캐시 또는 고정표(안전망)를 그대로 쓴다 */ });
+}
+_rpLoadCountryCodebook();
 
 function _addReportSlide(pptx, d, sel, repRound) {
   const slide = pptx.addSlide();
