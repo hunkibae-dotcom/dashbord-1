@@ -1622,5 +1622,248 @@ setTimeout(function() {
         .catch(function() {});
 }, 2000);
 </script>
+
+<!-- ══════════════ F BOT (F.WORK 전용 AI 비서, Phase 1: 조회 전용) ══════════════
+     기획 승인(2026-12-31): 채팅/마이크로 일정·검사이력·코드 조회를 바로 물어볼 수
+     있게 한다. 세 화면(index.html/shell.html/수출검사리스트_대시보드.html)에 동일한
+     블록을 넣어, 어느 화면에서 열어도 localStorage 공용 키로 같은 대화가 이어진다.
+     프록시 서버(fbot-proxy) 주소는 사내 배포가 끝나야 확정되므로, 지금은 자리만
+     비워두고 localStorage('fbot_proxy_url')로 임시 지정해 테스트할 수 있게 한다. -->
+<style>
+    .fbot-fab {
+        position: fixed; z-index: 480;
+        right: calc(18px + env(safe-area-inset-right, 0px));
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        width: 58px; height: 58px; border-radius: 50%;
+        background: linear-gradient(135deg, #6D5CE8, #453A9E);
+        border: none; box-shadow: 0 8px 22px rgba(109,92,232,0.5);
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; padding: 0;
+    }
+    .fbot-fab:active { transform: scale(0.94); }
+    .fbot-fab-icon { width: 34px; height: 34px; display: block; }
+
+    .fbot-panel {
+        position: fixed; inset: 0; z-index: 481;
+        background: rgba(0,0,0,0.55);
+        display: flex; align-items: flex-end; justify-content: center;
+        opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .fbot-panel.open { opacity: 1; pointer-events: auto; }
+    .fbot-box {
+        width: 100%; max-width: 480px; height: 76vh; max-height: 640px;
+        background: #15102b; border-radius: 20px 20px 0 0;
+        display: flex; flex-direction: column; overflow: hidden;
+        transform: translateY(100%); transition: transform .3s cubic-bezier(.16,1,.3,1);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .fbot-panel.open .fbot-box { transform: translateY(0); }
+    .fbot-hdr {
+        display: flex; align-items: center; gap: 10px;
+        padding: 16px 16px 12px; flex-shrink: 0;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .fbot-hdr-icon { width: 30px; height: 30px; flex-shrink: 0; }
+    .fbot-hdr-title { font-size: 16px; font-weight: 800; color: #F1F5F9; flex: 1; letter-spacing: -0.02em; }
+    .fbot-hdr-sub { font-size: 11px; color: #8B85B8; font-weight: 600; }
+    .fbot-close {
+        width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+        background: rgba(255,255,255,0.08); border: none; color: #CBD5E1;
+        font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .fbot-msgs {
+        flex: 1; overflow-y: auto; padding: 14px 16px;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .fbot-msg {
+        max-width: 85%; padding: 10px 13px; border-radius: 14px;
+        font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    }
+    .fbot-msg-user { align-self: flex-end; background: #6D5CE8; color: #fff; border-bottom-right-radius: 4px; }
+    .fbot-msg-model { align-self: flex-start; background: rgba(255,255,255,0.08); color: #E2E8F0; border-bottom-left-radius: 4px; }
+    .fbot-thinking { opacity: 0.6; }
+    .fbot-quick { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; flex-shrink: 0; }
+    .fbot-chip {
+        background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3);
+        color: #38BDF8; font-size: 12.5px; font-weight: 700;
+        border-radius: 999px; padding: 7px 12px; cursor: pointer;
+    }
+    .fbot-inputbar {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 12px; flex-shrink: 0;
+        border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .fbot-mic {
+        width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+        background: rgba(255,255,255,0.08); border: none; font-size: 18px; cursor: pointer;
+    }
+    .fbot-input {
+        flex: 1; min-width: 0; height: 40px; border-radius: 12px; border: none;
+        background: rgba(255,255,255,0.08); color: #F1F5F9; padding: 0 13px; font-size: 14px;
+    }
+    .fbot-input::placeholder { color: #64748B; }
+    .fbot-send {
+        height: 40px; padding: 0 16px; border-radius: 12px; border: none; flex-shrink: 0;
+        background: linear-gradient(135deg, #6D5CE8, #453A9E); color: #fff;
+        font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+</style>
+
+<button id="fbotFab" class="fbot-fab" onclick="FBot.toggle()" aria-label="F BOT 열기">
+    <svg class="fbot-fab-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="32" y1="5" x2="32" y2="13" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="32" cy="4.5" r="3" fill="#38BDF8"/>
+        <rect x="11" y="13" width="42" height="27" rx="8" fill="#fff"/>
+        <rect x="17" y="19" width="30" height="15" rx="4" fill="#15102b"/>
+        <text x="32" y="31.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="#38BDF8">F</text>
+        <rect x="20" y="41" width="24" height="15" rx="6" fill="#dcd8f7"/>
+        <circle cx="27" cy="48.5" r="2.6" fill="#453A9E"/>
+        <circle cx="37" cy="48.5" r="2.6" fill="#453A9E"/>
+    </svg>
+</button>
+
+<div id="fbotPanel" class="fbot-panel" onclick="if(event.target===this) FBot.toggle(false)">
+    <div class="fbot-box">
+        <div class="fbot-hdr">
+            <svg class="fbot-hdr-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <line x1="32" y1="5" x2="32" y2="13" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="32" cy="4.5" r="3" fill="#38BDF8"/>
+                <rect x="11" y="13" width="42" height="27" rx="8" fill="#6D5CE8"/>
+                <rect x="17" y="19" width="30" height="15" rx="4" fill="#15102b"/>
+                <text x="32" y="31.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="#38BDF8">F</text>
+                <rect x="20" y="41" width="24" height="15" rx="6" fill="#453A9E"/>
+                <circle cx="27" cy="48.5" r="2.6" fill="#38BDF8"/>
+                <circle cx="37" cy="48.5" r="2.6" fill="#38BDF8"/>
+            </svg>
+            <div>
+                <div class="fbot-hdr-title">F BOT</div>
+                <div class="fbot-hdr-sub">F.WORK 업무 비서 · 조회 전용</div>
+            </div>
+            <button class="fbot-close" onclick="FBot.toggle(false)">✕</button>
+        </div>
+        <div id="fbotMsgs" class="fbot-msgs"></div>
+        <div class="fbot-quick" id="fbotQuick"></div>
+        <form class="fbot-inputbar" onsubmit="FBot.onSubmit(event)">
+            <button type="button" class="fbot-mic" id="fbotMicBtn" onclick="FBot.startVoice()" aria-label="음성 입력">🎙️</button>
+            <input type="text" id="fbotInput" class="fbot-input" placeholder="F BOT에게 물어보세요" autocomplete="off">
+            <button type="submit" class="fbot-send">전송</button>
+        </form>
+    </div>
+</div>
+
+<script>
+/* F BOT — 프록시 주소는 배포 후 확정되면 기본값을 채운다. 그 전엔
+   localStorage.setItem('fbot_proxy_url','http://192.168.x.x:3000') 등으로
+   개발 중 테스트용 주소를 직접 지정할 수 있다. */
+window.FBot = (function () {
+    var PROXY_BASE = (localStorage.getItem('fbot_proxy_url') || 'https://REPLACE-AFTER-DEPLOY.hub.fursys.com').replace(/\/$/, '');
+    var HISTORY_KEY = 'fbot_chat_history_v1';
+    var QUICK_PROMPTS = ['오늘 포장강화 일정', '오늘 품질검사 일정', '이 코드 뭐야?'];
+    var open = false;
+
+    function loadHistory() {
+        try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function saveHistory(h) {
+        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(-40))); } catch (e) {}
+    }
+    function escapeHtml(s) {
+        var d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+    }
+
+    function render() {
+        var box = document.getElementById('fbotMsgs');
+        if (!box) return;
+        var h = loadHistory();
+        box.innerHTML = h.length
+            ? h.map(function (m) {
+                return '<div class="fbot-msg fbot-msg-' + (m.role === 'user' ? 'user' : 'model') + '">' + escapeHtml(m.text) + '</div>';
+            }).join('')
+            : '<div class="fbot-msg fbot-msg-model">안녕하세요! 저는 F BOT이에요. 일정이나 코드를 물어보세요.</div>';
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function renderQuick() {
+        var q = document.getElementById('fbotQuick');
+        if (!q) return;
+        q.innerHTML = QUICK_PROMPTS.map(function (p) {
+            return '<button type="button" class="fbot-chip" onclick="FBot.ask(' + JSON.stringify(p) + ')">' + escapeHtml(p) + '</button>';
+        }).join('');
+    }
+
+    function toggle(force) {
+        open = typeof force === 'boolean' ? force : !open;
+        var panel = document.getElementById('fbotPanel');
+        if (panel) panel.classList.toggle('open', open);
+        if (open) { render(); renderQuick(); }
+    }
+
+    function send(text) {
+        text = (text || '').trim();
+        if (!text) return;
+        var h = loadHistory();
+        var historyForApi = h.map(function (m) { return { role: m.role === 'user' ? 'user' : 'model', text: m.text }; });
+        h.push({ role: 'user', text: text });
+        saveHistory(h);
+        render();
+        var input = document.getElementById('fbotInput');
+        if (input) input.value = '';
+
+        var box = document.getElementById('fbotMsgs');
+        var thinking = document.createElement('div');
+        thinking.className = 'fbot-msg fbot-msg-model fbot-thinking';
+        thinking.textContent = 'F BOT이 답변 중…';
+        if (box) { box.appendChild(thinking); box.scrollTop = box.scrollHeight; }
+
+        fetch(PROXY_BASE + '/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text, history: historyForApi })
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                var reply = data.reply || data.error || '(응답을 받지 못했어요)';
+                var h2 = loadHistory();
+                h2.push({ role: 'model', text: reply });
+                saveHistory(h2);
+                render();
+            })
+            .catch(function (e) {
+                var h3 = loadHistory();
+                h3.push({ role: 'model', text: 'F BOT 서버에 연결하지 못했어요. 배포 주소가 아직 설정 안 됐거나, 네트워크를 확인해주세요.' });
+                saveHistory(h3);
+                render();
+            });
+    }
+
+    function onSubmit(ev) {
+        ev.preventDefault();
+        var input = document.getElementById('fbotInput');
+        send(input ? input.value : '');
+    }
+
+    function ask(text) { send(text); }
+
+    function startVoice() {
+        if (typeof Android !== 'undefined' && Android.isNative && Android.isNative() && Android.startVoiceInput) {
+            Android.startVoiceInput();
+        } else {
+            var input = document.getElementById('fbotInput');
+            if (input) input.focus();
+        }
+    }
+
+    window.onNativeVoiceResult = function (text) {
+        var input = document.getElementById('fbotInput');
+        if (input) input.value = text || '';
+        if (text) send(text);
+    };
+
+    return { toggle: toggle, onSubmit: onSubmit, ask: ask, startVoice: startVoice };
+})();
+</script>
+<!-- ══════════════ F BOT 끝 ══════════════ -->
 </body>
 </html>
