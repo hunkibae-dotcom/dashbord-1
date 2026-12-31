@@ -5167,8 +5167,23 @@
             // 하므로, 지금 화면에 그리는 페이지만이 아니라 필터링된 전체에 대해 키→아이템
             // 매핑을 채운다(화면엔 pageData만 그리지만 매핑 자체는 가벼운 참조 할당이라
             // 전체를 다 돌아도 비용이 거의 없다).
+            // 선택 유지(요청, 2026-12-31: "자동 동기화(새로고침)으로인해서 선택된게 풀려버려서
+            // 작업에 로스가 생기는데") — _pkgKey('pkg_'+i)는 state.filteredData의 "순번"일
+            // 뿐이라, 자동동기화로 데이터가 다시 들어오거나 필터가 바뀌어 순서가 달라지면
+            // 똑같은 품목인데도 키가 바뀌어 선택이 끊겼다. 매 렌더 전에 지금 선택된 품목들의
+            // "내용"(코드/차수/색상/수량/파렛트)을 먼저 기억해뒀다가, 새 순번 배열에서 같은
+            // 내용을 가진 행을 찾아 선택을 다시 이어붙인다.
+            const _pkgSelContentKey = (it) => it ? ((it.code || '').toLowerCase().trim() + '|' + (it.round || '').trim() + '|' + (it.color || '').trim() + '|' + (it.qty || '') + '|' + (it.pallet || '')) : '';
+            const _pkgPreservedSelContent = _pkgSelectedKeys.size
+                ? new Set(Array.from(_pkgSelectedKeys).map(k => _pkgSelContentKey(window._pkgRowMap && window._pkgRowMap[k])).filter(Boolean))
+                : null;
             window._pkgRowMap = {};
             state.filteredData.forEach((it, i) => { window._pkgRowMap['pkg_' + i] = it; });
+            if (_pkgPreservedSelContent && _pkgPreservedSelContent.size) {
+                const _pkgNewSel = new Set();
+                state.filteredData.forEach((it, i) => { if (_pkgPreservedSelContent.has(_pkgSelContentKey(it))) _pkgNewSel.add('pkg_' + i); });
+                _pkgSelectedKeys = _pkgNewSel;
+            }
 
             // 50행씩 페이지로 끊어서 보여준다 — _rowIdx는 (선택/수정 로직이 그대로 쓰는)
             // 전체 결과 기준 절대 인덱스를 유지하고, 실제로 화면에 그리는 건 그 페이지
